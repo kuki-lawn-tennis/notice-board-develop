@@ -518,6 +518,28 @@
   </div>
 </div>
 
+<!-- 表を挿入するときの、行数・列数の入力ダイアログ -->
+<div id="tableDialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="tableDialogTitle">
+  <div class="app-dialog-box">
+    <div id="tableDialogTitle" class="app-dialog-message">表を挿入</div>
+    <div class="table-dialog-fields">
+      <label class="table-dialog-field">
+        <span>行数</span>
+        <input id="tableDialogRows" type="number" inputmode="numeric" min="1" max="100" step="1">
+      </label>
+      <label class="table-dialog-field">
+        <span>列数</span>
+        <input id="tableDialogCols" type="number" inputmode="numeric" min="1" max="20" step="1">
+      </label>
+    </div>
+    <div id="tableDialogError" class="form-warning"></div>
+    <div class="app-dialog-actions">
+      <button type="button" id="tableDialogCancel" class="secondary-button">キャンセル</button>
+      <button type="button" id="tableDialogOk" class="primary-button">作成</button>
+    </div>
+  </div>
+</div>
+
 <div id="loading" class="loading">
   <div class="loading-box">処理中...</div>
 </div>
@@ -1848,7 +1870,7 @@
       const tableButton = event.target.closest('button[data-rich-table]');
       if (tableButton) {
         editor.focus();
-        if (tableButton.dataset.richTable === 'insert') insertRichTable_();
+        if (tableButton.dataset.richTable === 'insert') openTableDialog_();
         else operateRichTable_(tableButton.dataset.richTable);
         return;
       }
@@ -1892,6 +1914,12 @@
 
   const RICH_TABLE_DEFAULT_ROWS = 5;
   const RICH_TABLE_DEFAULT_COLS = 3;
+  // 入力ミス（桁違いなど）で画面や保存が重くならないための上限
+  const RICH_TABLE_MAX_ROWS = 100;
+  const RICH_TABLE_MAX_COLS = 20;
+
+  // 開いたときのカーソル位置（ダイアログの入力欄へ移ると編集欄の選択が外れるため、覚えておく）
+  let tableDialogRange_ = null;
 
   function createRichTableCell_(tagName) {
     const cell = document.createElement(tagName);
@@ -1937,13 +1965,77 @@
     });
   }
 
-  function insertRichTable_() {
+  function openTableDialog_() {
     const editor = document.getElementById('editContent');
 
     if (getCurrentTableCell_()) {
       showToast('表の中には表を入れられません。');
       return;
     }
+
+    const selection = window.getSelection();
+    tableDialogRange_ = selection.rangeCount && editor.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
+
+    const rowsInput = document.getElementById('tableDialogRows');
+    rowsInput.value = RICH_TABLE_DEFAULT_ROWS;
+    document.getElementById('tableDialogCols').value = RICH_TABLE_DEFAULT_COLS;
+    document.getElementById('tableDialogError').style.display = 'none';
+
+    document.getElementById('tableDialog').style.display = 'flex';
+    rowsInput.focus();
+    rowsInput.select();
+  }
+
+  function closeTableDialog_() {
+    document.getElementById('tableDialog').style.display = 'none';
+  }
+
+  function submitTableDialog_() {
+    const rows = Number(document.getElementById('tableDialogRows').value);
+    const cols = Number(document.getElementById('tableDialogCols').value);
+    const error = document.getElementById('tableDialogError');
+
+    if (!Number.isInteger(rows) || rows < 1 || rows > RICH_TABLE_MAX_ROWS ||
+        !Number.isInteger(cols) || cols < 1 || cols > RICH_TABLE_MAX_COLS) {
+      error.textContent = '行数は1〜' + RICH_TABLE_MAX_ROWS + '、列数は1〜' + RICH_TABLE_MAX_COLS + 'の整数で入力してください。';
+      error.style.display = 'block';
+      return;
+    }
+
+    closeTableDialog_();
+
+    // 覚えておいたカーソル位置へ戻してから挿入する
+    restoreTableDialogRange_();
+    insertRichTable_(rows, cols);
+  }
+
+  // 編集欄へ戻り、ダイアログを開く前のカーソル位置を復元する
+  function restoreTableDialogRange_() {
+    document.getElementById('editContent').focus();
+    if (tableDialogRange_) {
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(tableDialogRange_);
+    }
+    tableDialogRange_ = null;
+  }
+
+  document.getElementById('tableDialogOk').addEventListener('click', submitTableDialog_);
+  document.getElementById('tableDialogCancel').addEventListener('click', function() {
+    closeTableDialog_();
+    restoreTableDialogRange_();
+  });
+  document.getElementById('tableDialog').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitTableDialog_();
+    }
+  });
+
+  function insertRichTable_(rowCount, colCount) {
+    const editor = document.getElementById('editContent');
 
     // カーソルが編集欄の外にあるときは、末尾に入れる
     const selection = window.getSelection();
@@ -1957,9 +2049,9 @@
 
     // 空白を入れないHTMLにする（編集欄は改行をそのまま表示するため）
     let html = '<table data-new-table="1"><tbody>';
-    for (let r = 0; r < RICH_TABLE_DEFAULT_ROWS; r++) {
+    for (let r = 0; r < rowCount; r++) {
       html += '<tr>';
-      for (let c = 0; c < RICH_TABLE_DEFAULT_COLS; c++) {
+      for (let c = 0; c < colCount; c++) {
         html += r === 0 ? '<th><br></th>' : '<td><br></td>';
       }
       html += '</tr>';
@@ -2471,8 +2563,10 @@
 
   let appDialogResolve_ = null;
 
+  // 確認ダイアログ、または表の入力ダイアログが表示中か
   function isAppDialogOpen_() {
-    return document.getElementById('appDialog').style.display === 'flex';
+    return document.getElementById('appDialog').style.display === 'flex' ||
+      document.getElementById('tableDialog').style.display === 'flex';
   }
 
   // 確認ダイアログを表示する。「OK」なら true、「キャンセル」などで閉じたら false で完了する
@@ -2521,7 +2615,9 @@
   });
 
   document.addEventListener('keydown', function(event) {
-    if (event.key === 'Escape' && isAppDialogOpen_()) closeAppDialog_(false);
+    if (event.key !== 'Escape') return;
+    if (document.getElementById('tableDialog').style.display === 'flex') closeTableDialog_();
+    else if (isAppDialogOpen_()) closeAppDialog_(false);
   });
 
   /* =====================================
