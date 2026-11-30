@@ -2166,14 +2166,26 @@
 
       const outputTag = tag === 'FONT' ? 'SPAN' : tag.toLowerCase();
       const safe = document.createElement(outputTag);
+
+      // 文字色・背景色は、許可した色だけを残す
+      const textColor = normalizeRichColor_(tag === 'FONT' ? node.getAttribute('color') : node.style.color);
+      const backgroundColor = normalizeRichColor_(node.style.backgroundColor);
+      const styles = [];
+      if (textColor) styles.push('color:' + textColor);
+      if (backgroundColor) styles.push('background-color:' + backgroundColor);
+
+      // 子要素の入れ先。<span>以外（<u>・<b>・<td> など）に色が付いている場合は、
+      // 色が消えないよう、中身を色付きの<span>で包む（保存側のGASも<span>の色だけを許可しているため）
+      let container = safe;
       if (tag === 'SPAN' || tag === 'FONT') {
-        const textColor = normalizeRichColor_(tag === 'FONT' ? node.getAttribute('color') : node.style.color);
-        const backgroundColor = normalizeRichColor_(node.style.backgroundColor);
-        const styles = [];
-        if (textColor) styles.push('color:' + textColor);
-        if (backgroundColor) styles.push('background-color:' + backgroundColor);
         if (styles.length) safe.setAttribute('style', styles.join(';'));
-      } else if (tag === 'A') {
+      } else if (tag !== 'BR' && styles.length) {
+        container = document.createElement('span');
+        container.setAttribute('style', styles.join(';'));
+        safe.appendChild(container);
+      }
+
+      if (tag === 'A') {
         const href = String(node.getAttribute('href') || '').trim();
         if (/^(https?:\/\/|mailto:)/i.test(href)) {
           safe.setAttribute('href', href);
@@ -2182,7 +2194,7 @@
         }
       }
       if (tag !== 'BR') {
-        Array.from(node.childNodes).forEach(function(child) { copySafeNode_(child, safe); });
+        Array.from(node.childNodes).forEach(function(child) { copySafeNode_(child, container); });
       }
       if (tag !== 'A' || safe.hasAttribute('href')) parent.appendChild(safe);
       else Array.from(safe.childNodes).forEach(function(child) { parent.appendChild(child); });
