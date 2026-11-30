@@ -357,6 +357,7 @@
         <button type="button" class="rich-tool-button" data-rich-command="strikeThrough" title="取り消し線" aria-label="取り消し線"><s>S</s></button>
         <button type="button" class="rich-tool-button" data-rich-command="italic" title="斜体" aria-label="斜体"><i>I</i></button>
         <button type="button" class="rich-tool-button" data-rich-command="createLink" title="リンク" aria-label="リンク">🔗</button>
+        <button type="button" class="rich-tool-button" data-rich-table="insert" title="表を挿入" aria-label="表を挿入">▦ 表</button>
         <button type="button" class="rich-color-toggle" data-rich-label="文字色" data-rich-toggle="textColorPalette"
                 aria-controls="textColorPalette" aria-expanded="false">文字色 ▾</button>
         <div id="textColorPalette" class="rich-color-palette" hidden>
@@ -380,6 +381,14 @@
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#1565c0" title="背景色 青" aria-label="背景色 青"><span class="rich-color-swatch" style="background:#1565c0"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#6a1b9a" title="背景色 紫" aria-label="背景色 紫"><span class="rich-color-swatch" style="background:#6a1b9a"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#ffffff" title="背景色 白" aria-label="背景色 白"><span class="rich-color-swatch" style="background:#ffffff"></span></button>
+        </div>
+        <!-- 表の中にカーソルがあるときだけ表示する -->
+        <div id="tableTools" class="rich-table-tools" hidden>
+          <button type="button" class="rich-tool-button" data-rich-table="addRow">行追加</button>
+          <button type="button" class="rich-tool-button" data-rich-table="addCol">列追加</button>
+          <button type="button" class="rich-tool-button" data-rich-table="delRow">行削除</button>
+          <button type="button" class="rich-tool-button" data-rich-table="delCol">列削除</button>
+          <button type="button" class="rich-tool-button rich-tool-danger" data-rich-table="delTable">表削除</button>
         </div>
       </div>
       <div id="editContent" class="rich-editor" contenteditable="true" role="textbox"
@@ -1836,6 +1845,14 @@
         return;
       }
 
+      const tableButton = event.target.closest('button[data-rich-table]');
+      if (tableButton) {
+        editor.focus();
+        if (tableButton.dataset.richTable === 'insert') insertRichTable_();
+        else operateRichTable_(tableButton.dataset.richTable);
+        return;
+      }
+
       const button = event.target.closest('button[data-rich-command]');
       if (!button) return;
       const command = button.dataset.richCommand;
@@ -1859,10 +1876,163 @@
         document.execCommand(command, false, null);
       }
     });
+    // 表の中にカーソルがあるときだけ、行・列・表の操作ボタンを出す
+    document.addEventListener('selectionchange', updateTableTools_);
     editor.addEventListener('paste', function(event) {
       event.preventDefault();
       const text = event.clipboardData && event.clipboardData.getData('text/plain');
       if (text) document.execCommand('insertText', false, text);
+    });
+  }
+
+  /* =====================================
+     リッチテキストの表
+     1行目は見出し行（th）。表の中にカーソルがあるときだけ操作ボタンを出す。
+  ====================================== */
+
+  const RICH_TABLE_DEFAULT_ROWS = 5;
+  const RICH_TABLE_DEFAULT_COLS = 3;
+
+  function createRichTableCell_(tagName) {
+    const cell = document.createElement(tagName);
+    cell.appendChild(document.createElement('br'));
+    return cell;
+  }
+
+  // カーソルがある表のセル（編集欄の外・表の外ならnull）
+  function getCurrentTableCell_() {
+    const editor = document.getElementById('editContent');
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount || !editor.contains(selection.anchorNode)) return null;
+    const node = selection.anchorNode.nodeType === Node.ELEMENT_NODE
+      ? selection.anchorNode
+      : selection.anchorNode.parentElement;
+    const cell = node && node.closest('td, th');
+    return cell && editor.contains(cell) ? cell : null;
+  }
+
+  function updateTableTools_() {
+    const tools = document.getElementById('tableTools');
+    if (tools) tools.hidden = !getCurrentTableCell_();
+  }
+
+  function placeCaretInCell_(cell) {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    updateTableTools_();
+  }
+
+  // 1行目はいつも見出しセル（th）にそろえる
+  function ensureTableHeaderRow_(table) {
+    if (!table.rows.length) return;
+    Array.from(table.rows[0].cells).forEach(function(cell) {
+      if (cell.tagName !== 'TD') return;
+      const header = document.createElement('th');
+      while (cell.firstChild) header.appendChild(cell.firstChild);
+      cell.replaceWith(header);
+    });
+  }
+
+  function insertRichTable_() {
+    const editor = document.getElementById('editContent');
+
+    if (getCurrentTableCell_()) {
+      showToast('表の中には表を入れられません。');
+      return;
+    }
+
+    // カーソルが編集欄の外にあるときは、末尾に入れる
+    const selection = window.getSelection();
+    if (!selection.rangeCount || !editor.contains(selection.anchorNode)) {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    // 空白を入れないHTMLにする（編集欄は改行をそのまま表示するため）
+    let html = '<table data-new-table="1"><tbody>';
+    for (let r = 0; r < RICH_TABLE_DEFAULT_ROWS; r++) {
+      html += '<tr>';
+      for (let c = 0; c < RICH_TABLE_DEFAULT_COLS; c++) {
+        html += r === 0 ? '<th><br></th>' : '<td><br></td>';
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table><div><br></div>';
+
+    document.execCommand('insertHTML', false, html);
+
+    const table = editor.querySelector('table[data-new-table]');
+    if (table) {
+      table.removeAttribute('data-new-table');
+      placeCaretInCell_(table.rows[0].cells[0]);
+    }
+  }
+
+  function operateRichTable_(operation) {
+    const cell = getCurrentTableCell_();
+    if (!cell) {
+      showToast('表の中にカーソルを置いてください。');
+      return;
+    }
+
+    const row = cell.parentElement;
+    const table = cell.closest('table');
+    const colIndex = cell.cellIndex;
+
+    switch (operation) {
+      case 'addRow': {
+        const newRow = document.createElement('tr');
+        for (let i = 0; i < row.cells.length; i++) newRow.appendChild(createRichTableCell_('td'));
+        row.after(newRow);
+        placeCaretInCell_(newRow.cells[Math.min(colIndex, newRow.cells.length - 1)]);
+        return;
+      }
+      case 'addCol': {
+        let focusCell = null;
+        Array.from(table.rows).forEach(function(tableRow) {
+          const newCell = createRichTableCell_(tableRow.rowIndex === 0 ? 'th' : 'td');
+          const base = tableRow.cells[colIndex];
+          if (base) base.after(newCell); else tableRow.appendChild(newCell);
+          if (tableRow === row) focusCell = newCell;
+        });
+        if (focusCell) placeCaretInCell_(focusCell);
+        return;
+      }
+      case 'delRow': {
+        if (table.rows.length <= 1) { deleteRichTable_(table); return; }
+        const next = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        ensureTableHeaderRow_(table);
+        placeCaretInCell_(next.cells[Math.min(colIndex, next.cells.length - 1)]);
+        return;
+      }
+      case 'delCol': {
+        if (row.cells.length <= 1) { deleteRichTable_(table); return; }
+        Array.from(table.rows).forEach(function(tableRow) {
+          if (tableRow.cells[colIndex]) tableRow.cells[colIndex].remove();
+        });
+        placeCaretInCell_(row.cells[Math.min(colIndex, row.cells.length - 1)]);
+        return;
+      }
+      case 'delTable':
+        deleteRichTable_(table);
+        return;
+    }
+  }
+
+  function deleteRichTable_(table) {
+    showConfirmDialog_('表を削除しますか？').then(function(ok) {
+      if (!ok || !table.isConnected) return;
+      table.remove();
+      document.getElementById('editContent').focus();
+      updateTableTools_();
     });
   }
 
@@ -1883,7 +2053,8 @@
     const result = document.createElement('div');
     const allowedTags = new Set([
       'B', 'STRONG', 'U', 'S', 'STRIKE', 'DEL', 'I', 'EM', 'A',
-      'SPAN', 'FONT', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI'
+      'SPAN', 'FONT', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI',
+      'TABLE', 'TBODY', 'TR', 'TH', 'TD'
     ]);
     const blockedTags = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'MATH']);
 
