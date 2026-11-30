@@ -1085,10 +1085,6 @@ function saveData_(sheetName, data) {
 }
 
 function sanitizeRichTextHtml_(value) {
-  const allowedColors = [
-    '#000000', '#d32f2f', '#ef6c00', '#ffff00',
-    '#2e7d32', '#1565c0', '#6a1b9a', '#ffffff'
-  ];
   const allowedTags = {
     b: true, strong: true, u: true, s: true, strike: true, del: true,
     i: true, em: true, a: true, span: true, br: true, p: true,
@@ -1118,8 +1114,8 @@ function sanitizeRichTextHtml_(value) {
       const safeStyles = [];
       ['color', 'background-color'].forEach(function(property) {
         const match = style.match(new RegExp('(?:^|;)\\s*' + property + '\\s*:\\s*(#[0-9a-f]{6})\\s*(?:;|$)', 'i'));
-        const color = match && match[1].toLowerCase();
-        if (allowedColors.indexOf(color) !== -1) safeStyles.push(property + ':' + color);
+        // 色の一覧との照合はしない。#rrggbb の形式の値だけを残す（それ以外の style の内容は捨てる）
+        if (match) safeStyles.push(property + ':' + match[1].toLowerCase());
       });
       return safeStyles.length ? '<span style="' + safeStyles.join(';') + '">' : '<span>';
     }
