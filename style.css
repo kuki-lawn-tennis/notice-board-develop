@@ -352,6 +352,42 @@ button {
   font-size: 21px;
 }
 
+/* リッチテキストの表（公開画面・編集欄で共通）
+   幅が足りないときは、表の中だけ横にスクロールする */
+
+.list-content table,
+.rich-editor table {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.list-content tbody,
+.rich-editor tbody {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.list-content th,
+.list-content td,
+.rich-editor th,
+.rich-editor td {
+  min-width: 4em;
+  padding: 6px 8px;
+  border: 1px solid #cfd8d3;
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+
+.list-content th,
+.rich-editor th {
+  background: #e3f0e8;
+  font-weight: bold;
+}
+
 /* ページ下部の戻るボタン */
 
 .page-footer {
@@ -498,6 +534,17 @@ textarea {
   color: #333;
   font-size: 13px;
   font-weight: bold;
+}
+
+.rich-table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+}
+
+.rich-tool-danger {
+  color: #d33;
 }
 
 .rich-color-palette {
