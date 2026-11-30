@@ -563,6 +563,8 @@
     '#000000', '#d32f2f', '#ef6c00', '#ffff00',
     '#2e7d32', '#1565c0', '#6a1b9a', '#ffffff'
   ];
+  // 以前の黄色。保存済みの投稿の色が消えないよう、新しい黄色として扱う
+  const RICH_TEXT_LEGACY_COLORS = { '#f9a825': '#ffff00' };
   const ITEM_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
   const ITEM_ATTACHMENT_MAX_FILES = 5;
   const gasApiFrame = document.createElement('iframe');
@@ -2129,14 +2131,15 @@
   }
 
   function normalizeRichColor_(value) {
-    const color = String(value || '').trim().toLowerCase();
-    if (RICH_TEXT_COLORS.indexOf(color) !== -1) return color;
+    let color = String(value || '').trim().toLowerCase();
     const rgb = color.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
-    if (!rgb) return '';
-    const hex = '#' + rgb.slice(1).map(function(part) {
-      return Number(part).toString(16).padStart(2, '0');
-    }).join('');
-    return RICH_TEXT_COLORS.indexOf(hex) !== -1 ? hex : '';
+    if (rgb) {
+      color = '#' + rgb.slice(1).map(function(part) {
+        return Number(part).toString(16).padStart(2, '0');
+      }).join('');
+    }
+    color = RICH_TEXT_LEGACY_COLORS[color] || color;
+    return RICH_TEXT_COLORS.indexOf(color) !== -1 ? color : '';
   }
 
   function sanitizeRichTextHtml_(value) {
