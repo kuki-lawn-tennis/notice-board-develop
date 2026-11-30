@@ -1086,7 +1086,7 @@ function saveData_(sheetName, data) {
 
 function sanitizeRichTextHtml_(value) {
   const allowedColors = [
-    '#000000', '#d32f2f', '#ef6c00', '#FFFF00',
+    '#000000', '#d32f2f', '#ef6c00', '#ffff00',
     '#2e7d32', '#1565c0', '#6a1b9a', '#ffffff'
   ];
   const allowedTags = {
