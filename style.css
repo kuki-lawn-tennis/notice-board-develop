@@ -978,6 +978,34 @@ textarea {
   margin-top: 0;
 }
 
+/* 表を挿入するときの行数・列数の入力 */
+
+.table-dialog-fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.table-dialog-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.table-dialog-field span {
+  flex: 0 0 3.5em;
+  font-weight: bold;
+}
+
+.table-dialog-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+#tableDialogError {
+  text-align: center;
+}
+
 /* =========================
    トースト
 ========================= */
