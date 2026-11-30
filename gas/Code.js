@@ -1092,7 +1092,8 @@ function sanitizeRichTextHtml_(value) {
   const allowedTags = {
     b: true, strong: true, u: true, s: true, strike: true, del: true,
     i: true, em: true, a: true, span: true, br: true, p: true,
-    div: true, ul: true, ol: true, li: true
+    div: true, ul: true, ol: true, li: true,
+    table: true, tbody: true, tr: true, th: true, td: true
   };
   const html = String(value || '').replace(/<!--[\s\S]*?-->/g, '');
   return html.replace(/<\/?([a-z][a-z0-9]*)\b([^>]*)>/gi, function(tag, rawName, attrs) {
