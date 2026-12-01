@@ -1380,7 +1380,8 @@
       content.innerHTML =
         '<div class="admin-list-date">表示順：' +
           escapeHtml(item.表示順 == null || item.表示順 === '' ? '未設定' : item.表示順) +
-          (isHidden ? ' (非公開設定中)' : ' (公開中)') + '</div>' +
+          (isHidden ? ' (非公開設定中' : ' (公開中') +
+          '・' + (Number(item.重要度) === 1 ? '重要)' : '通常)') + '</div>' +
         (title ? '<div class="admin-list-title">' + escapeHtml(title) + '</div>' : '') +
         '<div class="admin-actions"></div>';
 
