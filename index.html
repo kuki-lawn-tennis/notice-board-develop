@@ -352,6 +352,18 @@
     <div id="contentGroup" class="form-group">
       <label class="form-label">内容</label>
       <div id="richToolbar" class="rich-toolbar" role="toolbar" aria-label="文字装飾">
+        <select id="richFontSize" class="rich-size-select" title="サイズ" aria-label="サイズ">
+          <option value="">サイズ</option>
+          <option value="standard">標準</option>
+          <option value="18">18</option>
+          <option value="20">20</option>
+          <option value="22">22</option>
+          <option value="24">24</option>
+          <option value="26">26</option>
+          <option value="28">28</option>
+          <option value="30">30</option>
+          <option value="32">32</option>
+        </select>
         <button type="button" class="rich-tool-button" data-rich-command="bold" title="太字" aria-label="太字"><b>B</b></button>
         <button type="button" class="rich-tool-button" data-rich-command="underline" title="アンダーライン" aria-label="アンダーライン"><u>U</u></button>
         <button type="button" class="rich-tool-button" data-rich-command="strikeThrough" title="取り消し線" aria-label="取り消し線"><s>S</s></button>
@@ -563,6 +575,9 @@
     '#000000', '#d32f2f', '#ef6c00', '#ffff00',
     '#2e7d32', '#1565c0', '#6a1b9a', '#ffffff'
   ];
+  // 文字サイズ（px）。保存時はこの一覧にあるサイズだけ残す
+  const RICH_TEXT_FONT_SIZES = [18, 20, 22, 24, 26, 28, 30, 32];
+
   // 以前の黄色。保存済みの投稿の色が消えないよう、新しい黄色として扱う
   const RICH_TEXT_LEGACY_COLORS = { '#f9a825': '#ffff00' };
   const ITEM_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
@@ -1903,6 +1918,15 @@
     });
     // 表の中にカーソルがあるときだけ、行・列・表の操作ボタンを出す
     document.addEventListener('selectionchange', updateTableTools_);
+
+    // 文字サイズ：選択欄を操作すると編集欄の選択が外れることがあるため、直前の選択範囲を覚えておく
+    document.addEventListener('selectionchange', rememberRichSelection_);
+    document.getElementById('richFontSize').addEventListener('change', function(event) {
+      const value = event.target.value;
+      event.target.value = '';
+      if (value === 'standard') resetRichFontSize_();
+      else if (Number(value)) applyRichFontSize_(Number(value));
+    });
     editor.addEventListener('paste', function(event) {
       event.preventDefault();
       const text = event.clipboardData && event.clipboardData.getData('text/plain');
@@ -2131,6 +2155,152 @@
     });
   }
 
+  /* =====================================
+     リッチテキストの文字サイズ
+  ====================================== */
+
+  let richSelectionRange_ = null;
+
+  function rememberRichSelection_() {
+    const editor = document.getElementById('editContent');
+    const selection = window.getSelection();
+    // 編集欄にカーソルがあるときだけ覚える（サイズの選択欄へ移ったあとの選択変化は無視する）
+    if (document.activeElement === editor && selection.rangeCount &&
+        editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) {
+      richSelectionRange_ = selection.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function applyRichFontSize_(size) {
+    const editor = document.getElementById('editContent');
+
+    if (!richSelectionRange_ || richSelectionRange_.collapsed) {
+      showToast('サイズを変える文字を選択してください。');
+      return;
+    }
+
+    editor.focus();
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(richSelectionRange_);
+
+    // ブラウザの文字サイズ命令（1〜7段階）でいったん包み、指定のpxの<span>に置き換える
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('fontSize', false, '7');
+
+    const targets = Array.from(editor.querySelectorAll('font[size="7"], span[style*="xxx-large"]'));
+    targets.forEach(function(node) {
+      const span = document.createElement('span');
+      if (node.tagName === 'FONT') {
+        const color = node.getAttribute('color');
+        if (color) span.style.color = color;
+        if (node.style.backgroundColor) span.style.backgroundColor = node.style.backgroundColor;
+      } else {
+        if (node.style.color) span.style.color = node.style.color;
+        if (node.style.backgroundColor) span.style.backgroundColor = node.style.backgroundColor;
+      }
+      span.style.fontSize = size + 'px';
+      while (node.firstChild) span.appendChild(node.firstChild);
+      node.replaceWith(span);
+      // 中にある別のサイズ指定は外し、新しいサイズにそろえる
+      span.querySelectorAll('span').forEach(function(inner) {
+        inner.style.fontSize = '';
+        if (!inner.getAttribute('style')) inner.removeAttribute('style');
+      });
+    });
+
+    // 続けて別のサイズにも変えられるよう、変更した文字を選択したままにする
+    if (targets.length) {
+      const first = editor.querySelector('span[style*="font-size: ' + size + 'px"]');
+      const spans = Array.from(editor.querySelectorAll('span[style*="font-size: ' + size + 'px"]'));
+      if (first && spans.length) {
+        const range = document.createRange();
+        range.setStartBefore(spans[0]);
+        range.setEndAfter(spans[spans.length - 1]);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        richSelectionRange_ = range.cloneRange();
+      }
+    }
+  }
+
+  // 選択した文字のサイズ指定を外し、標準のサイズに戻す
+  function resetRichFontSize_() {
+    const editor = document.getElementById('editContent');
+
+    if (!richSelectionRange_ || richSelectionRange_.collapsed) {
+      showToast('サイズを戻す文字を選択してください。');
+      return;
+    }
+
+    editor.focus();
+    const range = richSelectionRange_;
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    const hasSize = function(span) { return !!span.style.fontSize; };
+
+    // <span>の先頭〜選択開始、選択終了〜<span>の末尾に文字が残っているか
+    // （境界の位置が(要素,0)か(文字,0)かの違いに影響されないよう、文字の有無で判定する）
+    const textBefore = function(span) {
+      const part = document.createRange();
+      part.setStart(span, 0);
+      part.setEnd(range.startContainer, range.startOffset);
+      return part.toString();
+    };
+    const textAfter = function(span) {
+      const part = document.createRange();
+      part.setStart(range.endContainer, range.endOffset);
+      part.setEnd(span, span.childNodes.length);
+      return part.toString();
+    };
+
+    // 1) 選択範囲からはみ出しているサイズ指定の<span>を、範囲の内側・外側に分ける
+    for (let guard = 0; guard < 500; guard++) {
+      const target = Array.from(editor.querySelectorAll('span')).find(function(span) {
+        return hasSize(span) && range.intersectsNode(span) && (textBefore(span) || textAfter(span));
+      });
+      if (!target) break;
+
+      if (textAfter(target)) {
+        const after = document.createRange();
+        after.setStart(range.endContainer, range.endOffset);
+        after.setEnd(target, target.childNodes.length);
+        const afterSpan = target.cloneNode(false);
+        afterSpan.appendChild(after.extractContents());
+        target.after(afterSpan);
+      }
+      if (textBefore(target)) {
+        const before = document.createRange();
+        before.setStart(target, 0);
+        before.setEnd(range.startContainer, range.startOffset);
+        const beforeSpan = target.cloneNode(false);
+        beforeSpan.appendChild(before.extractContents());
+        target.before(beforeSpan);
+      }
+    }
+
+    // 2) 範囲の内側にあるサイズ指定を外す（ほかの指定がない<span>は取り除く）
+    Array.from(editor.querySelectorAll('span')).filter(function(span) {
+      return hasSize(span) && range.intersectsNode(span);
+    }).forEach(function(span) {
+      span.style.fontSize = '';
+      if (span.getAttribute('style') && span.getAttribute('style').trim()) return;
+      while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+      span.remove();
+    });
+
+    selection.removeAllRanges();
+    selection.addRange(range);
+    richSelectionRange_ = range.cloneRange();
+  }
+
+  function normalizeRichFontSize_(value) {
+    const match = String(value || '').trim().toLowerCase().match(/^(\d+)px$/);
+    return match && RICH_TEXT_FONT_SIZES.indexOf(Number(match[1])) !== -1 ? match[1] + 'px' : '';
+  }
+
   function normalizeRichColor_(value) {
     let color = String(value || '').trim().toLowerCase();
     const rgb = color.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
@@ -2177,6 +2347,8 @@
       const styles = [];
       if (textColor) styles.push('color:' + textColor);
       if (backgroundColor) styles.push('background-color:' + backgroundColor);
+      const fontSize = normalizeRichFontSize_(node.style.fontSize);
+      if (fontSize) styles.push('font-size:' + fontSize);
 
       // 子要素の入れ先。<span>以外（<u>・<b>・<td> など）に色が付いている場合は、
       // 色が消えないよう、中身を色付きの<span>で包む（保存側のGASも<span>の色だけを許可しているため）
