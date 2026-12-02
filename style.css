@@ -558,6 +558,16 @@ textarea {
   display: none !important;
 }
 
+/* 文字サイズの選択欄（共通のselectの指定を上書きする） */
+.rich-size-select {
+  width: auto;
+  height: 34px;
+  padding: 4px 6px;
+  border: 1px solid #d5d9d7;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
 .rich-tool-button,
 .rich-color-button {
   display: inline-flex;
