@@ -1117,6 +1117,11 @@ function sanitizeRichTextHtml_(value) {
         // 色の一覧との照合はしない。#rrggbb の形式の値だけを残す（それ以外の style の内容は捨てる）
         if (match) safeStyles.push(property + ':' + match[1].toLowerCase());
       });
+      // 文字サイズは「数字+px」の形で、10〜72pxの範囲だけ残す
+      const sizeMatch = style.match(/(?:^|;)\s*font-size\s*:\s*(\d{2})px\s*(?:;|$)/i);
+      if (sizeMatch && Number(sizeMatch[1]) >= 10 && Number(sizeMatch[1]) <= 72) {
+        safeStyles.push('font-size:' + sizeMatch[1] + 'px');
+      }
       return safeStyles.length ? '<span style="' + safeStyles.join(';') + '">' : '<span>';
     }
 
