@@ -455,7 +455,7 @@
 
     <button class="primary-button" onclick="saveEdit()">保存</button>
 
-    <button class="secondary-button" onclick="closeModal()">キャンセル</button>
+    <button class="secondary-button" onclick="cancelEdit()">キャンセル</button>
 
   </div>
 
@@ -548,6 +548,22 @@
     <div class="app-dialog-actions">
       <button type="button" id="tableDialogCancel" class="secondary-button">キャンセル</button>
       <button type="button" id="tableDialogOk" class="primary-button">作成</button>
+    </div>
+  </div>
+</div>
+
+<!-- リンクを挿入するときの、URL入力ダイアログ -->
+<div id="linkDialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="linkDialogTitle">
+  <div class="app-dialog-box">
+    <div id="linkDialogTitle" class="app-dialog-message">リンクを挿入</div>
+    <div class="table-dialog-fields">
+      <input id="linkDialogUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off"
+             spellcheck="false" placeholder="https:// または mailto:" aria-label="リンク先URL">
+    </div>
+    <div id="linkDialogError" class="form-warning"></div>
+    <div class="app-dialog-actions">
+      <button type="button" id="linkDialogCancel" class="secondary-button">キャンセル</button>
+      <button type="button" id="linkDialogOk" class="primary-button">挿入</button>
     </div>
   </div>
 </div>
@@ -1846,15 +1862,181 @@
 
     document.getElementById('editModal').style.display = 'block';
 
+    // 入力途中の保存：開いた時点の内容を基準にして、前回の続きがあれば復元するか確認する
+    startEditDraft_(currentManager, item ? item.ID : '');
+
   }
 
   function hideEditModal_() {
+    flushEditDraft_();
+    stopEditDraftTimer_();
     document.getElementById('editModal').style.display = 'none';
   }
 
   function closeModal() {
     hideEditModal_();
   }
+
+  // 「キャンセル」ボタン：入力途中の内容も破棄する
+  function cancelEdit() {
+    removeEditDraft_();
+    editDraftKey_ = '';
+    closeModal();
+  }
+
+  /* =====================================
+     入力途中の保存（この端末のlocalStorage）
+     保存せずに閉じた・画面が切れた場合でも、次に開いたときに続きから復元できる。
+     添付ファイルは保存できないため対象外。
+  ====================================== */
+
+  const EDIT_DRAFT_PREFIX = 'tennisBoardEditDraft:';
+  const EDIT_DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14日
+  const EDIT_DRAFT_INTERVAL_MS = 2000;
+
+  let editDraftKey_ = '';
+  let editDraftBase_ = '';
+  let editDraftReady_ = false; // 復元の確認が済むまでは、保存も削除もしない
+  let editDraftTimer_ = null;
+
+  // 編集画面の現在の入力内容
+  function collectEditForm_() {
+    const publicOption = document.querySelector('input[name="editPublic"]:checked');
+    const importanceOption = document.querySelector('input[name="editImportance"]:checked');
+    return {
+      name: document.getElementById('editName').value,
+      content: sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML),
+      displayOrder: document.getElementById('editDisplayOrder').value,
+      publicValue: publicOption ? publicOption.value : 'TRUE',
+      importance: importanceOption ? importanceOption.value : '0'
+    };
+  }
+
+  function applyEditForm_(form) {
+    document.getElementById('editName').value = form.name || '';
+    document.getElementById('editContent').innerHTML = sanitizeRichTextHtml_(form.content || '');
+    if (form.displayOrder !== undefined && form.displayOrder !== '') {
+      document.getElementById('editDisplayOrder').value = form.displayOrder;
+    }
+    document.querySelectorAll('input[name="editPublic"]').forEach(function(input) {
+      input.checked = input.value === form.publicValue;
+    });
+    document.querySelectorAll('input[name="editImportance"]').forEach(function(input) {
+      input.checked = input.value === form.importance;
+    });
+  }
+
+  function readEditDraft_(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const draft = JSON.parse(raw);
+      if (!draft || !draft.form || Date.now() - Number(draft.savedAt) > EDIT_DRAFT_MAX_AGE_MS) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      return draft;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function removeEditDraft_() {
+    if (!editDraftKey_) return;
+    try {
+      localStorage.removeItem(editDraftKey_);
+    } catch (error) {
+      // 端末の設定で保存できない場合は、何もしない
+    }
+  }
+
+  // 開いた時点から内容が変わっていれば保存し、元に戻っていれば削除する
+  function flushEditDraft_() {
+    if (!editDraftKey_ || !editDraftReady_) return;
+    try {
+      const form = collectEditForm_();
+      if (JSON.stringify(form) === editDraftBase_) {
+        localStorage.removeItem(editDraftKey_);
+      } else {
+        localStorage.setItem(editDraftKey_, JSON.stringify({ savedAt: Date.now(), form: form }));
+      }
+    } catch (error) {
+      // 保存できない（容量不足・端末の設定）場合は、何もしない
+    }
+  }
+
+  function stopEditDraftTimer_() {
+    if (editDraftTimer_) {
+      clearInterval(editDraftTimer_);
+      editDraftTimer_ = null;
+    }
+  }
+
+  function startEditDraft_(type, id) {
+    stopEditDraftTimer_();
+    editDraftKey_ = EDIT_DRAFT_PREFIX + type + ':' + (id || 'new');
+    editDraftReady_ = false;
+    editDraftBase_ = JSON.stringify(collectEditForm_());
+
+    // 期限切れの下書きを片付ける
+    try {
+      Object.keys(localStorage).forEach(function(key) {
+        if (key.indexOf(EDIT_DRAFT_PREFIX) === 0) readEditDraft_(key);
+      });
+    } catch (error) {
+      // localStorageが使えない場合は、何もしない
+    }
+
+    const key = editDraftKey_;
+    const draft = readEditDraft_(key);
+    if (draft && JSON.stringify(draft.form) !== editDraftBase_) {
+      const savedAt = new Date(draft.savedAt);
+      const label = (savedAt.getMonth() + 1) + '/' + savedAt.getDate() + ' ' +
+        ('0' + savedAt.getHours()).slice(-2) + ':' + ('0' + savedAt.getMinutes()).slice(-2);
+      showConfirmDialog_(
+        '保存せずに閉じた入力内容があります（' + label + '）。\n続きから復元しますか？\n※添付ファイルは復元されません。',
+        { okLabel: '復元する', cancelLabel: '破棄する' }
+      ).then(function(restore) {
+        // 確認中に別の編集画面へ切り替わっていたら、何もしない
+        if (editDraftKey_ !== key) return;
+        if (restore) {
+          applyEditForm_(draft.form);
+          showToast('入力途中の内容を復元しました。');
+        } else {
+          removeEditDraft_();
+        }
+        editDraftReady_ = true;
+        startEditDraftTimer_();
+      });
+      return;
+    }
+
+    editDraftReady_ = true;
+    startEditDraftTimer_();
+  }
+
+  function startEditDraftTimer_() {
+    stopEditDraftTimer_();
+    editDraftTimer_ = setInterval(function() {
+      // 編集画面が閉じられていたら止める
+      if (document.getElementById('editModal').style.display !== 'block') {
+        stopEditDraftTimer_();
+        return;
+      }
+      flushEditDraft_();
+    }, EDIT_DRAFT_INTERVAL_MS);
+  }
+
+  // スマホでアプリを切り替えた・閉じたときにも、すぐ保存する
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden' &&
+        document.getElementById('editModal').style.display === 'block') {
+      flushEditDraft_();
+    }
+  });
+  window.addEventListener('pagehide', function() {
+    if (document.getElementById('editModal').style.display === 'block') flushEditDraft_();
+  });
 
   function clearContentField_(elementId) {
     showConfirmDialog_('入力した内容を消します。よろしいですか？').then(function(ok) {
@@ -1899,13 +2081,7 @@
       editor.focus();
 
       if (command === 'createLink') {
-        const url = window.prompt('リンク先URL（https:// または mailto:）');
-        if (!url) return;
-        if (!/^(https?:\/\/|mailto:)/i.test(url.trim())) {
-          showToast('https:// または mailto: で始まるURLを入力してください。');
-          return;
-        }
-        document.execCommand('createLink', false, url.trim());
+        openLinkDialog_();
       } else if (command === 'foreColor') {
         document.execCommand('foreColor', false, button.dataset.richColor);
       } else if (command === 'hiliteColor') {
@@ -1921,6 +2097,8 @@
 
     // 文字サイズ：選択欄を操作すると編集欄の選択が外れることがあるため、直前の選択範囲を覚えておく
     document.addEventListener('selectionchange', rememberRichSelection_);
+    // 選択欄に触れた瞬間（編集欄からカーソルが移る前）の選択範囲も覚えておく
+    document.getElementById('richFontSize').addEventListener('pointerdown', rememberRichSelection_);
     document.getElementById('richFontSize').addEventListener('change', function(event) {
       const value = event.target.value;
       event.target.value = '';
@@ -1933,6 +2111,95 @@
       if (text) document.execCommand('insertText', false, text);
     });
   }
+
+  /* =====================================
+     リッチテキストのリンク
+     標準の入力ボックス（window.prompt）は端末によって表示されないことがあるため、画面内のダイアログを使う
+  ====================================== */
+
+  // 開いたときのカーソル位置（入力欄へ移ると編集欄の選択が外れるため、覚えておく）
+  let linkDialogRange_ = null;
+
+  function openLinkDialog_() {
+    const editor = document.getElementById('editContent');
+    const selection = window.getSelection();
+    linkDialogRange_ = selection.rangeCount && editor.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
+
+    const urlInput = document.getElementById('linkDialogUrl');
+    urlInput.value = 'https://';
+    document.getElementById('linkDialogError').style.display = 'none';
+
+    document.getElementById('linkDialog').style.display = 'flex';
+    urlInput.focus();
+    urlInput.setSelectionRange(urlInput.value.length, urlInput.value.length);
+  }
+
+  function closeLinkDialog_() {
+    document.getElementById('linkDialog').style.display = 'none';
+  }
+
+  function submitLinkDialog_() {
+    const url = document.getElementById('linkDialogUrl').value.trim();
+    const error = document.getElementById('linkDialogError');
+
+    if (!/^(https?:\/\/\S+|mailto:\S+)$/i.test(url) || /^https?:\/\/$/i.test(url)) {
+      error.textContent = 'https:// または mailto: で始まるURLを入力してください。';
+      error.style.display = 'block';
+      return;
+    }
+
+    closeLinkDialog_();
+
+    // 覚えておいたカーソル位置へ戻してから挿入する
+    const editor = document.getElementById('editContent');
+    editor.focus();
+    const selection = window.getSelection();
+    if (linkDialogRange_) {
+      selection.removeAllRanges();
+      selection.addRange(linkDialogRange_);
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    const hasSelectedText = !selection.isCollapsed;
+    linkDialogRange_ = null;
+
+    if (hasSelectedText) {
+      // 選択した文字をリンクにする
+      document.execCommand('createLink', false, url);
+    } else {
+      // 文字を選んでいないときは、URLそのものを文字にしたリンクを入れる
+      document.execCommand(
+        'insertHTML',
+        false,
+        '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>'
+      );
+    }
+  }
+
+  document.getElementById('linkDialogOk').addEventListener('click', submitLinkDialog_);
+  document.getElementById('linkDialogCancel').addEventListener('click', function() {
+    closeLinkDialog_();
+    // 編集欄へ戻り、ダイアログを開く前のカーソル位置を復元する
+    document.getElementById('editContent').focus();
+    if (linkDialogRange_) {
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(linkDialogRange_);
+    }
+    linkDialogRange_ = null;
+  });
+  document.getElementById('linkDialog').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitLinkDialog_();
+    }
+  });
 
   /* =====================================
      リッチテキストの表
@@ -2501,6 +2768,8 @@
 
         hideLoading();
         document.getElementById('editFiles').value = '';
+        removeEditDraft_();
+        editDraftKey_ = '';
         closeModal();
         loadAdminData(renderAdminList);
         loadPublicData();
@@ -2751,10 +3020,11 @@
 
   let appDialogResolve_ = null;
 
-  // 確認ダイアログ、または表の入力ダイアログが表示中か
+  // 確認ダイアログ、または表・リンクの入力ダイアログが表示中か
   function isAppDialogOpen_() {
     return document.getElementById('appDialog').style.display === 'flex' ||
-      document.getElementById('tableDialog').style.display === 'flex';
+      document.getElementById('tableDialog').style.display === 'flex' ||
+      document.getElementById('linkDialog').style.display === 'flex';
   }
 
   // 確認ダイアログを表示する。「OK」なら true、「キャンセル」などで閉じたら false で完了する
@@ -2804,7 +3074,8 @@
 
   document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape') return;
-    if (document.getElementById('tableDialog').style.display === 'flex') closeTableDialog_();
+    if (document.getElementById('linkDialog').style.display === 'flex') document.getElementById('linkDialogCancel').click();
+    else if (document.getElementById('tableDialog').style.display === 'flex') closeTableDialog_();
     else if (isAppDialogOpen_()) closeAppDialog_(false);
   });
 
@@ -2817,6 +3088,8 @@
     if (event.target.classList && event.target.classList.contains('modal')) {
       if (event.target.id === 'settingsModal') {
         closeSettingsModal();   // URLも管理メニューに戻す
+      } else if (event.target.id === 'editModal') {
+        hideEditModal_();       // 入力途中の内容を保存してから閉じる
       } else {
         event.target.style.display = 'none';
       }
