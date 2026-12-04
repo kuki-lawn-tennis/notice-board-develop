@@ -15,8 +15,8 @@ const SHEET_NAMES = {
 };
 
 const CONTENT_SHEET_HEADERS = {
-  [SHEET_NAMES.NOTICE]: ['ID', '日付', 'タイトル', '内容', '重要度', '公開', '添付ファイル'],
-  [SHEET_NAMES.EVENT]: ['ID', '日付', 'イベント名', '内容', '重要度', '公開', '添付ファイル'],
+  [SHEET_NAMES.NOTICE]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル'],
+  [SHEET_NAMES.EVENT]: ['ID', 'イベント名', '内容', '重要度', '公開', '添付ファイル'],
   [SHEET_NAMES.SCHEDULE]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル']
 };
 
@@ -522,16 +522,13 @@ function getSheetData_(sheetName, includePrivate) {
       }
     }
 
-    // 日付を文字列に変換
-    if (obj['日付'] instanceof Date) {
-      obj['日付'] = formatDate_(obj['日付']);
-    }
-
-    // 登録日時・更新日時は文字列で返す（画面には表示しない）
-    ['登録日時', '更新日時'].forEach(function(key) {
-      if (obj[key] instanceof Date) {
-        obj[key] = Utilities.formatDate(obj[key], tz, 'yyyy/MM/dd HH:mm:ss');
-      }
+    // Date型の値は、そのままブラウザへ返せないため文字列にする。
+    // 登録日時・更新日時は日時、それ以外（シートに残っている古い「日付」列など）は日付にする。
+    Object.keys(obj).forEach(function(key) {
+      if (!(obj[key] instanceof Date)) return;
+      obj[key] = (key === '登録日時' || key === '更新日時')
+        ? Utilities.formatDate(obj[key], tz, 'yyyy/MM/dd HH:mm:ss')
+        : toDateKey_(obj[key]);
     });
 
     result.push(obj);
@@ -1092,7 +1089,13 @@ function saveData_(sheetName, data) {
     }
   }
 
-  const rowData = headers.map(function(header) {
+  // シートにある、この掲示板が管理していない列（古い「日付」列や、手で追加した列）は、
+  // 編集しても値を消さないように、いまのセルの値をそのまま残す
+  const existingValues = row > 0
+    ? sheet.getRange(row, 1, 1, headers.length).getValues()[0]
+    : null;
+
+  const rowData = headers.map(function(header, index) {
     if (header === 'ID') return id;
     if (header === '公開') {
       return data[header] === true || String(data[header]).toUpperCase() === 'TRUE';
@@ -1104,6 +1107,9 @@ function saveData_(sheetName, data) {
     if (header === '内容') return sanitizeCell_(sanitizeRichTextHtml_(data[header]));
     if (header === '添付ファイル') {
       return typeof data[header] === 'string' ? data[header] : JSON.stringify(data[header] || []);
+    }
+    if (!Object.prototype.hasOwnProperty.call(data, header)) {
+      return existingValues ? existingValues[index] : '';
     }
     return sanitizeCell_(data[header]);
   });
