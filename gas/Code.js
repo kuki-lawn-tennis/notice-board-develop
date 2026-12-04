@@ -16,7 +16,7 @@ const SHEET_NAMES = {
 
 const CONTENT_SHEET_HEADERS = {
   [SHEET_NAMES.NOTICE]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル'],
-  [SHEET_NAMES.EVENT]: ['ID', 'イベント名', '内容', '重要度', '公開', '添付ファイル'],
+  [SHEET_NAMES.EVENT]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル'],
   [SHEET_NAMES.SCHEDULE]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル']
 };
 
@@ -366,7 +366,7 @@ function isBannerExpired_(endDate) {
  * 保存・削除・表示順変更・設定保存のときは保持を破棄して、すぐ反映する。
  * スプレッドシートを直接編集した場合は、最長 PUBLIC_DATA_CACHE_SECONDS 秒で反映される。
  *************************************************/
-const PUBLIC_DATA_CACHE_KEY = 'PUBLIC_DATA_V1';
+const PUBLIC_DATA_CACHE_KEY = 'PUBLIC_DATA_V2';
 const PUBLIC_DATA_CACHE_SECONDS = 60;
 // CacheServiceは1件100KBまで。余裕を見て、超える場合は保持しない
 const PUBLIC_DATA_CACHE_MAX_CHARS = 90000;
