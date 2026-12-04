@@ -2107,8 +2107,26 @@
     });
     editor.addEventListener('paste', function(event) {
       event.preventDefault();
-      const text = event.clipboardData && event.clipboardData.getData('text/plain');
-      if (text) document.execCommand('insertText', false, text);
+      const clipboard = event.clipboardData;
+      if (!clipboard) return;
+
+      // Excelなどの表をコピーしたものは、表として貼り付ける（表の中へ貼るときは文字だけ）
+      const inTable = !!getCurrentTableCell_();
+      const matrix = inTable ? null : readPastedTable_(clipboard);
+      if (matrix) {
+        if (matrix.length > RICH_TABLE_MAX_ROWS || matrix[0].length > RICH_TABLE_MAX_COLS) {
+          showToast('貼り付けた表が大きすぎます（最大' + RICH_TABLE_MAX_ROWS + '行×' + RICH_TABLE_MAX_COLS + '列）。');
+          return;
+        }
+        insertRichTable_(matrix.length, matrix[0].length, matrix);
+        return;
+      }
+
+      let text = clipboard.getData('text/plain');
+      if (!text) return;
+      // 表の中ではタブが入力欄の移動などに影響しないよう、空白に置き換える
+      if (inTable) text = text.replace(/\t/g, ' ');
+      document.execCommand('insertText', false, text);
     });
   }
 
@@ -2328,7 +2346,68 @@
     }
   });
 
-  function insertRichTable_(rowCount, colCount) {
+  /* =====================================
+     表の貼り付け（Excel・Googleスプレッドシートなど）
+  ====================================== */
+
+  // クリップボードの内容から、表（行×列の文字の配列）を取り出す。表でなければnull
+  function readPastedTable_(clipboard) {
+    const html = clipboard.getData('text/html');
+    if (html && /<table[\s>]/i.test(html)) {
+      const matrix = readHtmlTable_(html);
+      if (matrix) return matrix;
+    }
+
+    // HTMLがない場合は、タブ区切りの文字（2行以上・2列以上）を表として扱う
+    const text = clipboard.getData('text/plain');
+    if (text && text.indexOf('\t') !== -1) {
+      const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
+      const rows = lines.map(function(line) { return line.split('\t'); });
+      const colCount = rows.reduce(function(max, row) { return Math.max(max, row.length); }, 0);
+      if (rows.length >= 2 && colCount >= 2) return normalizePastedMatrix_(rows);
+    }
+    return null;
+  }
+
+  function readHtmlTable_(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const table = doc.querySelector('table');
+    if (!table) return null;
+
+    const rows = [];
+    Array.from(table.rows).forEach(function(tr) {
+      const row = [];
+      Array.from(tr.cells).forEach(function(cell) {
+        // セル内の改行（<br>）は改行として残し、HTMLの整形用の空白はそろえる
+        cell.querySelectorAll('br').forEach(function(br) { br.replaceWith('\n'); });
+        const text = cell.textContent
+          .replace(/\u00a0/g, ' ')
+          .split('\n')
+          .map(function(line) { return line.replace(/\s+/g, ' ').trim(); })
+          .join('\n')
+          .trim();
+        row.push(text);
+        // 横に結合したセルは、空のセルで埋める
+        const span = Math.min(Number(cell.getAttribute('colspan')) || 1, RICH_TABLE_MAX_COLS);
+        for (let i = 1; i < span; i++) row.push('');
+      });
+      if (row.length) rows.push(row);
+    });
+
+    return rows.length ? normalizePastedMatrix_(rows) : null;
+  }
+
+  // 行ごとに列の数がちがうときは、いちばん多い列数にそろえる
+  function normalizePastedMatrix_(rows) {
+    const colCount = rows.reduce(function(max, row) { return Math.max(max, row.length); }, 0);
+    return rows.map(function(row) {
+      const filled = row.map(function(text) { return String(text).replace(/\r/g, ''); });
+      while (filled.length < colCount) filled.push('');
+      return filled;
+    });
+  }
+
+  function insertRichTable_(rowCount, colCount, values) {
     const editor = document.getElementById('editContent');
 
     // カーソルが編集欄の外にあるときは、末尾に入れる
@@ -2342,11 +2421,17 @@
     }
 
     // 空白を入れないHTMLにする（編集欄は改行をそのまま表示するため）
+    // values（行×列の文字の配列）があれば、その文字を入れる（貼り付け用）
     let html = '<table data-new-table="1"><tbody>';
     for (let r = 0; r < rowCount; r++) {
       html += '<tr>';
       for (let c = 0; c < colCount; c++) {
-        html += r === 0 ? '<th><br></th>' : '<td><br></td>';
+        const tag = r === 0 ? 'th' : 'td';
+        const text = values && values[r] && values[r][c] ? values[r][c] : '';
+        const cellHtml = text
+          ? text.split('\n').map(escapeHtml).join('<br>')
+          : '<br>';
+        html += '<' + tag + '>' + cellHtml + '</' + tag + '>';
       }
       html += '</tr>';
     }
@@ -2392,19 +2477,29 @@
         return;
       }
       case 'delRow': {
-        if (table.rows.length <= 1) { deleteRichTable_(table); return; }
-        const next = row.nextElementSibling || row.previousElementSibling;
-        row.remove();
-        ensureTableHeaderRow_(table);
-        placeCaretInCell_(next.cells[Math.min(colIndex, next.cells.length - 1)]);
+        // 最後の1行を消すと表がなくなるため、表の削除として確認する
+        if (table.rows.length <= 1) { deleteRichTable_(table, '最後の1行です。表ごと削除しますか？'); return; }
+        showConfirmDialog_('この行を削除しますか？').then(function(ok) {
+          if (!ok || !row.isConnected) return;
+          const next = row.nextElementSibling || row.previousElementSibling;
+          row.remove();
+          ensureTableHeaderRow_(table);
+          document.getElementById('editContent').focus();
+          placeCaretInCell_(next.cells[Math.min(colIndex, next.cells.length - 1)]);
+        });
         return;
       }
       case 'delCol': {
-        if (row.cells.length <= 1) { deleteRichTable_(table); return; }
-        Array.from(table.rows).forEach(function(tableRow) {
-          if (tableRow.cells[colIndex]) tableRow.cells[colIndex].remove();
+        // 最後の1列を消すと表がなくなるため、表の削除として確認する
+        if (row.cells.length <= 1) { deleteRichTable_(table, '最後の1列です。表ごと削除しますか？'); return; }
+        showConfirmDialog_('この列を削除しますか？').then(function(ok) {
+          if (!ok || !table.isConnected) return;
+          Array.from(table.rows).forEach(function(tableRow) {
+            if (tableRow.cells[colIndex]) tableRow.cells[colIndex].remove();
+          });
+          document.getElementById('editContent').focus();
+          placeCaretInCell_(row.cells[Math.min(colIndex, row.cells.length - 1)]);
         });
-        placeCaretInCell_(row.cells[Math.min(colIndex, row.cells.length - 1)]);
         return;
       }
       case 'delTable':
@@ -2413,8 +2508,8 @@
     }
   }
 
-  function deleteRichTable_(table) {
-    showConfirmDialog_('表を削除しますか？').then(function(ok) {
+  function deleteRichTable_(table, message) {
+    showConfirmDialog_(message || '表を削除しますか？').then(function(ok) {
       if (!ok || !table.isConnected) return;
       table.remove();
       document.getElementById('editContent').focus();
