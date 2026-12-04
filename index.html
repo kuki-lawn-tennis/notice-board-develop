@@ -829,7 +829,7 @@
   // 管理画面の種類ごとの設定
   const TYPE_CONFIG = {
     notice:   { title: 'お知らせ管理',     dataKey: 'notices',   nameLabel: 'タイトル',   titleField: 'タイトル' },
-    event:    { title: 'イベント管理',     dataKey: 'events',    nameLabel: 'イベント名', titleField: 'イベント名' },
+    event:    { title: 'イベント管理',     dataKey: 'events',    nameLabel: 'タイトル',   titleField: 'タイトル' },
     schedule: { title: 'スケジュール管理', dataKey: 'schedules', nameLabel: 'タイトル',   titleField: 'タイトル' }
   };
 
@@ -1002,7 +1002,7 @@
         applyBannerMessage_(data.bannerMessage);
 
         renderPublicList_(data.notices, 'noticeList', 'タイトル', 'お知らせはありません。');
-        renderPublicList_(data.events, 'eventList', 'イベント名', 'イベント情報はありません。');
+        renderPublicList_(data.events, 'eventList', 'タイトル', 'イベント情報はありません。');
         renderPublicList_(data.schedules, 'scheduleList', 'タイトル', 'スケジュールはありません。');
 
       })
