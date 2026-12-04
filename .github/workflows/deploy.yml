@@ -122,11 +122,11 @@ jobs:
       - name: Push and deploy
         env:
           GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
-          COMMIT_SHA: ${{ github.sha }}
         run: |
           cd _gas
           clasp push --force
-          clasp deploy -i "$GAS_DEPLOYMENT_ID" -d "GitHub Actions ${COMMIT_SHA:0:7}"
+          # 説明文は日本時間の「Ver.yyyymmdd_hhmmss」にする
+          clasp deploy -i "$GAS_DEPLOYMENT_ID" -d "Ver.$(TZ=Asia/Tokyo date +%Y%m%d_%H%M%S)"
 
       - name: Remove credentials
         if: always()
