@@ -293,6 +293,7 @@ function saveSettings(token, settings, userAgent) {
   });
 
   updateSettingsTimestamp_();
+  invalidatePublicDataCache_();
   const savedSettings = getSettings_();
   recordAdminActionAccessLog_('サイト設定保存完了', userAgent);
   return savedSettings;
@@ -360,8 +361,49 @@ function isBannerExpired_(endDate) {
 
 /*************************************************
  * 公開データ取得
+ *
+ * 結果を短時間だけ保持（キャッシュ）し、閲覧のたびにシートを読み込まないようにする。
+ * 保存・削除・表示順変更・設定保存のときは保持を破棄して、すぐ反映する。
+ * スプレッドシートを直接編集した場合は、最長 PUBLIC_DATA_CACHE_SECONDS 秒で反映される。
  *************************************************/
+const PUBLIC_DATA_CACHE_KEY = 'PUBLIC_DATA_V1';
+const PUBLIC_DATA_CACHE_SECONDS = 60;
+// CacheServiceは1件100KBまで。余裕を見て、超える場合は保持しない
+const PUBLIC_DATA_CACHE_MAX_CHARS = 90000;
+
 function getPublicData() {
+  // 保持の読み書きに失敗しても、シートから読み込んで返す（保持は高速化のためだけに使う）
+  try {
+    const cached = CacheService.getScriptCache().get(PUBLIC_DATA_CACHE_KEY);
+    if (cached) return JSON.parse(cached);
+  } catch (error) {
+    console.error('公開データの保持内容を読み取れません:', error);
+  }
+
+  const data = buildPublicData_();
+
+  try {
+    const json = JSON.stringify(data);
+    if (json.length <= PUBLIC_DATA_CACHE_MAX_CHARS) {
+      CacheService.getScriptCache().put(PUBLIC_DATA_CACHE_KEY, json, PUBLIC_DATA_CACHE_SECONDS);
+    }
+  } catch (error) {
+    console.error('公開データを保持できません:', error);
+  }
+
+  return data;
+}
+
+// データを変更したときに呼び出す。破棄に失敗しても、保存・削除自体は失敗扱いにしない
+function invalidatePublicDataCache_() {
+  try {
+    CacheService.getScriptCache().remove(PUBLIC_DATA_CACHE_KEY);
+  } catch (error) {
+    console.error('公開データの保持を破棄できません:', error);
+  }
+}
+
+function buildPublicData_() {
   const allSettings = getSettings_();
   const banner = getBanner_(allSettings);
   return {
@@ -590,6 +632,7 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
 
     itemData['添付ファイル'] = JSON.stringify(attachments);
     result = saveData_(cfg.sheet, itemData);
+    invalidatePublicDataCache_();
   } catch (error) {
     trashedFiles.forEach(function(file) {
       try {
@@ -620,6 +663,7 @@ function deleteItem(token, type, id, userAgent) {
 
   const cfg = getTypeConfig_(type);
   const result = deleteData_(cfg.sheet, id);
+  invalidatePublicDataCache_();
   recordAdminActionAccessLog_(cfg.label + '削除完了', userAgent);
   return result;
 }
@@ -669,6 +713,7 @@ function saveDisplayOrder(token, type, orderedIds, userAgent) {
     orderRange.setValues(orderValues);
   }
 
+  invalidatePublicDataCache_();
   recordAdminActionAccessLog_(cfg.label + '表示順変更完了', userAgent);
   return true;
 }
