@@ -6,7 +6,7 @@
 
 | パス | 内容 |
 | --- | --- |
-| `index.html` / `style.css` / `images/` | GitHub Pages に公開する画面 |
+| `index.html` / `style.css` / `manifest.json` / `images/` | GitHub Pages に公開する画面 |
 | `gas/Code.js` / `gas/ApiBridge.html` | GASに反映するファイル |
 | `.github/workflows/deploy.yml` | GASとGitHub Pagesへの自動反映 |
 | `.github/workflows/promote-to-production.yml` | 本番用リポジトリへのコピー |
