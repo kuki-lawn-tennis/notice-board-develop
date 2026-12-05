@@ -6,7 +6,7 @@
 
 | パス | 内容 |
 | --- | --- |
-| `index.html` / `style.css` / `manifest.json` / `images/` | GitHub Pages に公開する画面 |
+| `index.html` / `style.css` / `images/` | GitHub Pages に公開する画面 |
 | `gas/Code.js` / `gas/ApiBridge.html` | GASに反映するファイル |
 | `.github/workflows/deploy.yml` | GASとGitHub Pagesへの自動反映 |
 | `.github/workflows/promote-to-production.yml` | 本番用リポジトリへのコピー |
@@ -16,7 +16,7 @@
 `main` へpushすると、`deploy.yml` が変更したファイルに応じて反映します。
 
 1. `gas/` を変更した場合: GASへ `clasp push` と `clasp deploy` を実行します。
-2. `index.html`、`style.css`、`manifest.json`、`images/` を変更した場合: GitHub Pages を公開します。
+2. `index.html`、`style.css`、`images/` を変更した場合: GitHub Pages を公開します。
 3. 両方を変更した場合: 1 が成功してから 2 を実行します。1 が失敗したときは、2 は実行しません。
 
 - Actionsの **Deploy** から手動実行すると、両方を反映します。
@@ -25,7 +25,7 @@
 
 ### 本番への反映
 
-Actionsの **Promote to production** を手動実行すると、`index.html`、`style.css`、`manifest.json`、`gas/` のファイルを本番用リポジトリ（`kuki-lawn-tennis/notice-board`）へコピーします。`images/` はコピーされません。
+Actionsの **Promote to production** を手動実行すると、`index.html`、`style.css`、`gas/` のファイルを本番用リポジトリ（`kuki-lawn-tennis/notice-board`）へコピーします。`images/` はコピーされません。
 
 ## 設定
 
