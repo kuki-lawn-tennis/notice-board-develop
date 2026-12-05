@@ -1,6 +1,6 @@
 # 久喜ローンテニスクラブ掲示板（検証）
 
-会員向けの掲示板です。画面は GitHub Pages、データと処理は Google Apps Script（GAS）で動きます。
+会員向けの検証用掲示板です。画面は GitHub Pages、データと処理は Google Apps Script（GAS）で動きます。
 
 ## フォルダ構成
 
