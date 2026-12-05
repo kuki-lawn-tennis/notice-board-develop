@@ -1873,15 +1873,11 @@
     document.getElementById('editModal').style.display = 'none';
   }
 
-  function closeModal() {
-    hideEditModal_();
-  }
-
   // 「キャンセル」ボタン：入力途中の内容も破棄する
   function cancelEdit() {
     removeEditDraft_();
     editDraftKey_ = '';
-    closeModal();
+    hideEditModal_();
   }
 
   /* =====================================
@@ -2865,7 +2861,7 @@
         document.getElementById('editFiles').value = '';
         removeEditDraft_();
         editDraftKey_ = '';
-        closeModal();
+        hideEditModal_();
         loadAdminData(renderAdminList);
         loadPublicData();
         showToast('保存しました。');
