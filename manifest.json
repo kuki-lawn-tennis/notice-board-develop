@@ -1,7 +1,7 @@
 {
-  "name": "久喜ローンテニスクラブ掲示板",
-  "short_name": "久喜LTC掲示板",
-  "description": "久喜ローンテニスクラブの会員向け掲示板",
+  "name": "久喜ローンテニスクラブ掲示板_検証",
+  "short_name": "掲示板検証",
+  "description": "久喜ローンテニスクラブの会員向け掲示板_検証",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
