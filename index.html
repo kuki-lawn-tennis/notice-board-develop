@@ -758,7 +758,9 @@
     if (message.success) {
       request.resolve(message.result);
     } else {
-      request.reject(new Error(message.error || 'GAS APIの処理に失敗しました。'));
+      const errorMessage = String(message.error || 'GAS APIの処理に失敗しました。');
+      if (errorMessage.indexOf(ADMIN_SESSION_ERROR) !== -1) handleAdminSessionExpired_();
+      request.reject(new Error(errorMessage));
     }
   });
 
@@ -2999,6 +3001,20 @@
 
   // サーバー側のセッションを失効させ、ブラウザー側のログイン状態と管理データを消す
   // （画面の切り替えは行わない）
+  // GASが返す「ログインの有効期限切れ」のエラー文（Code.jsのrequireAdmin_と同じ文言）
+  const ADMIN_SESSION_ERROR = '管理者セッションが無効';
+
+  // 操作中にログインの有効期限が切れたとき：入力中の内容は下書きに残し、ログイン画面へ戻す
+  function handleAdminSessionExpired_() {
+    if (!adminToken) return;
+
+    // 失効済みのセッションなので、サーバーへのログアウト通知は不要
+    adminToken = '';
+    endAdminSession_();
+    showAdminLogin();
+    showAlertDialog_('ログインの有効期限が切れました。もう一度ログインしてください。編集中の内容は、同じ投稿を開くと復元できます。');
+  }
+
   function endAdminSession_() {
 
     // サーバー側のセッションを失効させる
