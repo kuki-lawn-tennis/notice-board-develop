@@ -5,6 +5,9 @@
 
 const DEFAULT_BANNER_MESSAGE = '新しいお知らせがありません。';
 
+// 管理者ログインの有効時間（最後の操作から）
+const ADMIN_SESSION_SECONDS = 1800;
+
 const SHEET_NAMES = {
   SETTINGS: '設定',
   NOTICE: 'お知らせ',
@@ -142,7 +145,7 @@ function createSheetIfNotExists_(ss, sheetName, headers) {
 /*************************************************
  * 管理者ログイン
  * パスワードそのものはブラウザーに保存せず、
- * 30分で失効するランダムなセッショントークンを返す。
+ * 最後の操作から30分で失効するランダムなセッショントークンを返す。
  *************************************************/
 function checkAdminPassword(password, userAgent) {
   const expectedPassword = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
@@ -161,7 +164,7 @@ function checkAdminPassword(password, userAgent) {
   }
 
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('ADMIN_SESSION_' + token, '1', 1800);
+  CacheService.getScriptCache().put('ADMIN_SESSION_' + token, '1', ADMIN_SESSION_SECONDS);
   recordAdminActionAccessLog_('ログイン成功', userAgent);
   return token;
 }
@@ -170,9 +173,25 @@ function checkAdminPassword(password, userAgent) {
  * 管理者セッション確認
  *************************************************/
 function requireAdmin_(token) {
-  if (typeof token !== 'string' || !token ||
-      CacheService.getScriptCache().get('ADMIN_SESSION_' + token) !== '1') {
+  const cache = CacheService.getScriptCache();
+  const key = 'ADMIN_SESSION_' + token;
+  if (typeof token !== 'string' || !token || cache.get(key) !== '1') {
     throw new Error('管理者セッションが無効、または期限切れです。もう一度ログインしてください。');
+  }
+  // 操作するたびに有効期限を延ばす（最後の操作から30分）
+  cache.put(key, '1', ADMIN_SESSION_SECONDS);
+}
+
+/*************************************************
+ * 排他制御：保存・削除・並べ替えなどが同時に実行されないようにする
+ *************************************************/
+function withScriptLock_(callback) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -248,8 +267,13 @@ function normalizeDriveFileId_(value) {
  * 設定保存
  *************************************************/
 function saveSettings(token, settings, userAgent) {
-
   requireAdmin_(token);
+  return withScriptLock_(function() {
+    return saveSettings_(settings, userAgent);
+  });
+}
+
+function saveSettings_(settings, userAgent) {
 
   const sheet = SpreadsheetApp
     .getActiveSpreadsheet()
@@ -558,13 +582,17 @@ function saveItem(token, type, data, userAgent) {
   requireAdmin_(token);
 
   const cfg = getTypeConfig_(type);
-  return saveItemWithAttachments_(cfg, data, [], userAgent);
+  return withScriptLock_(function() {
+    return saveItemWithAttachments_(cfg, data, [], userAgent);
+  });
 }
 
 function saveItemWithAttachments(token, type, data, uploads, userAgent) {
   requireAdmin_(token);
   const cfg = getTypeConfig_(type);
-  return saveItemWithAttachments_(cfg, data, uploads, userAgent);
+  return withScriptLock_(function() {
+    return saveItemWithAttachments_(cfg, data, uploads, userAgent);
+  });
 }
 
 function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
@@ -655,14 +683,14 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
  * お知らせ・イベント・スケジュールの削除
  *************************************************/
 function deleteItem(token, type, id, userAgent) {
-
   requireAdmin_(token);
-
   const cfg = getTypeConfig_(type);
-  const result = deleteData_(cfg.sheet, id);
-  invalidatePublicDataCache_();
-  recordAdminActionAccessLog_(cfg.label + '削除完了', userAgent);
-  return result;
+  return withScriptLock_(function() {
+    const result = deleteData_(cfg.sheet, id);
+    invalidatePublicDataCache_();
+    recordAdminActionAccessLog_(cfg.label + '削除完了', userAgent);
+    return result;
+  });
 }
 
 /*************************************************
@@ -674,6 +702,12 @@ function saveDisplayOrder(token, type, orderedIds, userAgent) {
   requireAdmin_(token);
   const cfg = getTypeConfig_(type);
   if (!Array.isArray(orderedIds)) throw new Error('表示順データが正しくありません。');
+  return withScriptLock_(function() {
+    return saveDisplayOrder_(cfg, orderedIds, userAgent);
+  });
+}
+
+function saveDisplayOrder_(cfg, orderedIds, userAgent) {
 
   const headers = ensureTimestampColumns_(cfg.sheet, CONTENT_SHEET_HEADERS[cfg.sheet]);
   const idColumn = headers.indexOf('ID') + 1;
