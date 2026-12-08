@@ -1819,8 +1819,9 @@
      編集モーダル
   ====================================== */
 
-  // 編集画面を開いたときの更新日時（新規追加のときは null）
+  // 編集画面を開いたときの更新日時と表示順（新規追加のときは null）
   let editBaseUpdatedAt_ = null;
+  let editBaseDisplayOrder_ = null;
 
   function openEditModal(id) {
 
@@ -1854,6 +1855,7 @@
       item && item.表示順 !== '' && item.表示順 != null
         ? item.表示順
         : maxDisplayOrder + 1;
+    editBaseDisplayOrder_ = item ? document.getElementById('editDisplayOrder').value : null;
 
     const publicValue = item && item.公開 === false ? 'FALSE' : 'TRUE';
     document.querySelectorAll('input[name="editPublic"]').forEach(function(input) {
@@ -2847,13 +2849,17 @@
       内容: sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML),
       公開: selectedPublicOption ? selectedPublicOption.value : 'TRUE',
       重要度: selectedImportanceOption ? Number(selectedImportanceOption.value) : 0,
-      表示順: displayOrder,
       '添付ファイル': pendingEditAttachments.map(function(file) {
         return { id: file.id, name: file.name };
       })
     };
     data[cfg.titleField] = document.getElementById('editName').value;
     if (editBaseUpdatedAt_ !== null) data['基準更新日時'] = editBaseUpdatedAt_;
+    // 表示順は、新規追加か、変更したときだけ送る。
+    // 触っていないときは送らず、他の人が並べ替えた最新の順番を上書きしない
+    if (editBaseDisplayOrder_ === null || String(displayOrder) !== editBaseDisplayOrder_) {
+      data['表示順'] = displayOrder;
+    }
 
     showLoading();
 
@@ -2880,8 +2886,9 @@
         hideLoading();
 
         // 他の人が先に更新・削除していたとき
-        if (/^他の人が/.test(error.message)) {
-          handleEditConflict_(error.message);
+        const conflict = findItemConflict_(error);
+        if (conflict) {
+          handleEditConflict_(conflict);
           return;
         }
 
@@ -2889,6 +2896,13 @@
 
       });
 
+  }
+
+  // 他の人が先に更新・削除していたときのエラー文を取り出す（なければ空文字）。
+  // GASのエラーは「Error: 」などが先頭に付いて届くことがあるため、文頭は指定しない
+  function findItemConflict_(error) {
+    const matched = String(error && error.message).match(/他の人が(先にこの投稿を更新|この投稿を削除)しました。/);
+    return matched ? matched[0] : '';
   }
 
   // 他の人が先に更新・削除していたとき：入力中の内容は下書きに残し、最新の一覧を読み込み直す
@@ -2912,9 +2926,15 @@
 
   function executeDeleteItem_(id) {
 
+    // 一覧を開いた時点の更新日時を送り、他の人が先に更新していないか確認する
+    const item = getCurrentAdminData().find(function(entry) {
+      return String(entry.ID) === String(id);
+    });
+    const baseUpdatedAt = item ? String(item.更新日時 || '') : null;
+
     showLoading();
 
-    callGasApi_('deleteItem', [adminToken, currentManager, id, navigator.userAgent])
+    callGasApi_('deleteItem', [adminToken, currentManager, id, navigator.userAgent, baseUpdatedAt])
       .then(function() {
 
         hideLoading();
@@ -2926,6 +2946,16 @@
       .catch(function(error) {
 
         hideLoading();
+
+        const conflict = findItemConflict_(error);
+        if (conflict) {
+          loadAdminData(renderAdminList);
+          showAlertDialog_(conflict + (conflict.indexOf('更新') !== -1
+            ? '削除は行っていません。最新の内容を読み込みました。確認してから、もう一度削除してください。'
+            : '最新の内容を読み込みました。'));
+          return;
+        }
+
         showToast(error.message);
 
       });
