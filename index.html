@@ -1819,6 +1819,9 @@
      編集モーダル
   ====================================== */
 
+  // 編集画面を開いたときの更新日時（新規追加のときは null）
+  let editBaseUpdatedAt_ = null;
+
   function openEditModal(id) {
 
     const cfg = TYPE_CONFIG[currentManager];
@@ -1829,6 +1832,8 @@
       : null;
 
     document.getElementById('editId').value = item ? item.ID : '';
+    // 開いた時点の更新日時。保存時にサーバーへ送り、他の人が先に更新していないか確認する
+    editBaseUpdatedAt_ = item ? String(item.更新日時 || '') : null;
     document.getElementById('editContent').innerHTML = sanitizeRichTextHtml_(item ? item.内容 : '');
     document.getElementById('editName').value = item ? (item[cfg.titleField] || '') : '';
     document.getElementById('editFiles').value = '';
@@ -2848,6 +2853,7 @@
       })
     };
     data[cfg.titleField] = document.getElementById('editName').value;
+    if (editBaseUpdatedAt_ !== null) data['基準更新日時'] = editBaseUpdatedAt_;
 
     showLoading();
 
@@ -2872,10 +2878,24 @@
       .catch(function(error) {
 
         hideLoading();
+
+        // 他の人が先に更新・削除していたとき
+        if (/^他の人が/.test(error.message)) {
+          handleEditConflict_(error.message);
+          return;
+        }
+
         showToast(error.message);
 
       });
 
+  }
+
+  // 他の人が先に更新・削除していたとき：入力中の内容は下書きに残し、最新の一覧を読み込み直す
+  function handleEditConflict_(message) {
+    hideEditModal_();
+    loadAdminData(renderAdminList);
+    showAlertDialog_(message + '最新の内容を読み込みました。もう一度「編集」を開くと、入力中の内容を復元できます。');
   }
 
   /* =====================================
@@ -2999,8 +3019,6 @@
      ログアウト
   ====================================== */
 
-  // サーバー側のセッションを失効させ、ブラウザー側のログイン状態と管理データを消す
-  // （画面の切り替えは行わない）
   // GASが返す「ログインの有効期限切れ」のエラー文（Code.jsのrequireAdmin_と同じ文言）
   const ADMIN_SESSION_ERROR = '管理者セッションが無効';
 
@@ -3015,6 +3033,8 @@
     showAlertDialog_('ログインの有効期限が切れました。もう一度ログインしてください。編集中の内容は、同じ投稿を開くと復元できます。');
   }
 
+  // サーバー側のセッションを失効させ、ブラウザー側のログイン状態と管理データを消す
+  // （画面の切り替えは行わない）
   function endAdminSession_() {
 
     // サーバー側のセッションを失効させる
