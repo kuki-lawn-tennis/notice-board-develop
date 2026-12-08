@@ -187,7 +187,11 @@ function requireAdmin_(token) {
  *************************************************/
 function withScriptLock_(callback) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  try {
+    lock.waitLock(30000);
+  } catch (error) {
+    throw new Error('他の操作が混み合っています。しばらくしてから、もう一度操作してください。');
+  }
   try {
     return callback();
   } finally {
@@ -574,25 +578,30 @@ function getSheetData_(sheetName, includePrivate) {
 }
 
 /*************************************************
- * お知らせ・イベント・スケジュールの保存
+ * お知らせ・イベント・スケジュールの保存（添付ファイルの追加・削除を含む）
  * type: notice / event / schedule
  *************************************************/
-function saveItem(token, type, data, userAgent) {
-
-  requireAdmin_(token);
-
-  const cfg = getTypeConfig_(type);
-  return withScriptLock_(function() {
-    return saveItemWithAttachments_(cfg, data, [], userAgent);
-  });
-}
-
 function saveItemWithAttachments(token, type, data, uploads, userAgent) {
   requireAdmin_(token);
   const cfg = getTypeConfig_(type);
   return withScriptLock_(function() {
     return saveItemWithAttachments_(cfg, data, uploads, userAgent);
   });
+}
+
+/*************************************************
+ * 他の人が先に更新・削除していないかを確認する
+ * baseUpdatedAt: 画面で投稿を開いたときの更新日時。いまの更新日時と違えば、他の人が先に保存している。
+ * 古い画面などで基準が送られてこないときは、更新の確認だけを省く。
+ *************************************************/
+function assertItemUnchanged_(currentItem, baseUpdatedAt) {
+  if (!currentItem) {
+    throw new Error('他の人がこの投稿を削除しました。');
+  }
+  if (baseUpdatedAt !== undefined && baseUpdatedAt !== null &&
+      String(baseUpdatedAt) !== String(currentItem['更新日時'] || '')) {
+    throw new Error('他の人が先にこの投稿を更新しました。');
+  }
 }
 
 function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
@@ -604,19 +613,10 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
     })
     : null;
 
-  // 同じ投稿を同時に編集したときの上書きを防ぐ。
-  // 編集画面を開いたときの更新日時（基準更新日時）が、いまの更新日時と違えば、
-  // 他の人が先に保存している。
+  // 同じ投稿を同時に編集したときの上書きを防ぐ
   const baseUpdatedAt = itemData['基準更新日時'];
   delete itemData['基準更新日時'];
-  if (itemData.ID) {
-    if (!currentItem) {
-      throw new Error('他の人がこの投稿を削除しました。');
-    }
-    if (baseUpdatedAt !== undefined && String(baseUpdatedAt) !== String(currentItem['更新日時'] || '')) {
-      throw new Error('他の人が先にこの投稿を更新しました。');
-    }
-  }
+  if (itemData.ID) assertItemUnchanged_(currentItem, baseUpdatedAt);
   if (!Array.isArray(attachmentInput)) {
     attachmentInput = currentItem ? currentItem['添付ファイル'] : [];
   }
@@ -696,10 +696,14 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
 /*************************************************
  * お知らせ・イベント・スケジュールの削除
  *************************************************/
-function deleteItem(token, type, id, userAgent) {
+function deleteItem(token, type, id, userAgent, baseUpdatedAt) {
   requireAdmin_(token);
   const cfg = getTypeConfig_(type);
   return withScriptLock_(function() {
+    const currentItem = getSheetData_(cfg.sheet, true).find(function(item) {
+      return String(item.ID) === String(id);
+    });
+    assertItemUnchanged_(currentItem, baseUpdatedAt);
     const result = deleteData_(cfg.sheet, id);
     invalidatePublicDataCache_();
     recordAdminActionAccessLog_(cfg.label + '削除完了', userAgent);
