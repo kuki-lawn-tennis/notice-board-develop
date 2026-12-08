@@ -603,6 +603,20 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
       return String(item.ID) === String(itemData.ID);
     })
     : null;
+
+  // 同じ投稿を同時に編集したときの上書きを防ぐ。
+  // 編集画面を開いたときの更新日時（基準更新日時）が、いまの更新日時と違えば、
+  // 他の人が先に保存している。
+  const baseUpdatedAt = itemData['基準更新日時'];
+  delete itemData['基準更新日時'];
+  if (itemData.ID) {
+    if (!currentItem) {
+      throw new Error('他の人がこの投稿を削除しました。');
+    }
+    if (baseUpdatedAt !== undefined && String(baseUpdatedAt) !== String(currentItem['更新日時'] || '')) {
+      throw new Error('他の人が先にこの投稿を更新しました。');
+    }
+  }
   if (!Array.isArray(attachmentInput)) {
     attachmentInput = currentItem ? currentItem['添付ファイル'] : [];
   }
