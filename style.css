@@ -70,7 +70,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: none;
+  display: block;
 }
 
 .hero-overlay {
@@ -91,7 +91,7 @@ button {
 
 .hero-subtitle {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 2px;
   opacity: .9;
 }
@@ -110,7 +110,7 @@ button {
   background: #fff3cd;
   color: #664d03;
   border-bottom: 1px solid #ffecb5;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -164,7 +164,7 @@ button {
 }
 
 .menu-text {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: bold;
   color: #333;
 }
@@ -194,7 +194,7 @@ button {
   gap: 6px;
   padding: 6px 0;
   color: #777;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: bold;
   letter-spacing: 1px;
   cursor: pointer;
@@ -352,6 +352,42 @@ button {
   font-size: 21px;
 }
 
+/* リッチテキストの表（公開画面・編集欄で共通）
+   幅が足りないときは、表の中だけ横にスクロールする */
+
+.list-content table,
+.rich-editor table {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.list-content tbody,
+.rich-editor tbody {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.list-content th,
+.list-content td,
+.rich-editor th,
+.rich-editor td {
+  min-width: 4em;
+  padding: 6px 8px;
+  border: 1px solid #cfd8d3;
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+
+.list-content th,
+.rich-editor th {
+  background: #e3f0e8;
+  font-weight: bold;
+}
+
 /* ページ下部の戻るボタン */
 
 .page-footer {
@@ -500,6 +536,17 @@ textarea {
   font-weight: bold;
 }
 
+.rich-table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+}
+
+.rich-tool-danger {
+  color: #d33;
+}
+
 .rich-color-palette {
   display: flex;
   flex-wrap: wrap;
@@ -509,6 +556,16 @@ textarea {
 
 .rich-toolbar [hidden] {
   display: none !important;
+}
+
+/* 文字サイズの選択欄（共通のselectの指定を上書きする） */
+.rich-size-select {
+  width: auto;
+  height: 34px;
+  padding: 4px 6px;
+  border: 1px solid #d5d9d7;
+  border-radius: 6px;
+  font-size: 14px;
 }
 
 .rich-tool-button,
@@ -867,17 +924,96 @@ textarea {
    ローディング
 ========================= */
 
+/* 処理中は画面全体を覆い、後ろの画面を操作できないようにする */
 .loading {
   position: fixed;
   z-index: 2000;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  background: rgba(0,0,0,.25);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-box {
   background: rgba(0,0,0,.8);
   color: white;
+  font-size: 16px;
   padding: 15px 22px;
   border-radius: 10px;
+}
+
+/* =========================
+   確認・お知らせのダイアログ
+========================= */
+
+.app-dialog {
   display: none;
+  position: fixed;
+  z-index: 2500;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0,0,0,.5);
+}
+
+.app-dialog-box {
+  width: 100%;
+  max-width: 360px;
+  padding: 22px 20px 18px;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 8px 30px rgba(0,0,0,.25);
+}
+
+.app-dialog-message {
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.app-dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.app-dialog-actions .primary-button,
+.app-dialog-actions .secondary-button {
+  flex: 1;
+  width: auto;
+  margin-top: 0;
+}
+
+/* 表を挿入するときの行数・列数の入力 */
+
+.table-dialog-fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.table-dialog-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.table-dialog-field span {
+  flex: 0 0 3.5em;
+  font-weight: bold;
+}
+
+.table-dialog-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+#tableDialogError {
+  text-align: center;
 }
 
 /* =========================
@@ -897,7 +1033,7 @@ textarea {
   font-size: 14px;
   display: none;
   white-space: normal;
-  max-width: 90%;
+  max-width: 100%;
   text-align: center;
 }
 
@@ -915,4 +1051,24 @@ textarea {
     box-shadow: 0 0 25px rgba(0,0,0,.08);
   }
 
+}
+
+/* 新着の目印（🆕） */
+.new-badge {
+  margin-left: 6px;
+  font-size: 15px;
+  font-weight: normal;
+}
+
+/* 編集画面：内容の文字数 */
+.content-count {
+  margin-right: auto;
+  align-self: center;
+  color: #666;
+  font-size: 13px;
+}
+
+.content-count.over {
+  color: #c62828;
+  font-weight: bold;
 }
