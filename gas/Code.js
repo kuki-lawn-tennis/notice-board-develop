@@ -5,6 +5,13 @@
 
 const DEFAULT_BANNER_MESSAGE = '新しいお知らせがありません。';
 
+// 管理者ログインの有効時間（最後の操作から）
+const ADMIN_SESSION_SECONDS = 1800;
+
+// 内容の文字数の上限（画面に見える文字の数）と、スプレッドシート1セルの上限（タグを含む）
+const CONTENT_MAX_LENGTH = 20000;
+const CELL_MAX_LENGTH = 50000;
+
 const SHEET_NAMES = {
   SETTINGS: '設定',
   NOTICE: 'お知らせ',
@@ -15,8 +22,8 @@ const SHEET_NAMES = {
 };
 
 const CONTENT_SHEET_HEADERS = {
-  [SHEET_NAMES.NOTICE]: ['ID', '日付', 'タイトル', '内容', '重要度', '公開', '添付ファイル'],
-  [SHEET_NAMES.EVENT]: ['ID', '日付', 'イベント名', '内容', '重要度', '公開', '添付ファイル'],
+  [SHEET_NAMES.NOTICE]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル'],
+  [SHEET_NAMES.EVENT]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル'],
   [SHEET_NAMES.SCHEDULE]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル']
 };
 
@@ -142,7 +149,7 @@ function createSheetIfNotExists_(ss, sheetName, headers) {
 /*************************************************
  * 管理者ログイン
  * パスワードそのものはブラウザーに保存せず、
- * 30分で失効するランダムなセッショントークンを返す。
+ * 最後の操作から30分で失効するランダムなセッショントークンを返す。
  *************************************************/
 function checkAdminPassword(password, userAgent) {
   const expectedPassword = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
@@ -161,7 +168,7 @@ function checkAdminPassword(password, userAgent) {
   }
 
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('ADMIN_SESSION_' + token, '1', 1800);
+  CacheService.getScriptCache().put('ADMIN_SESSION_' + token, '1', ADMIN_SESSION_SECONDS);
   recordAdminActionAccessLog_('ログイン成功', userAgent);
   return token;
 }
@@ -170,9 +177,29 @@ function checkAdminPassword(password, userAgent) {
  * 管理者セッション確認
  *************************************************/
 function requireAdmin_(token) {
-  if (typeof token !== 'string' || !token ||
-      CacheService.getScriptCache().get('ADMIN_SESSION_' + token) !== '1') {
+  const cache = CacheService.getScriptCache();
+  const key = 'ADMIN_SESSION_' + token;
+  if (typeof token !== 'string' || !token || cache.get(key) !== '1') {
     throw new Error('管理者セッションが無効、または期限切れです。もう一度ログインしてください。');
+  }
+  // 操作するたびに有効期限を延ばす（最後の操作から30分）
+  cache.put(key, '1', ADMIN_SESSION_SECONDS);
+}
+
+/*************************************************
+ * 排他制御：保存・削除・並べ替えなどが同時に実行されないようにする
+ *************************************************/
+function withScriptLock_(callback) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+  } catch (error) {
+    throw new Error('他の操作が混み合っています。しばらくしてから、もう一度操作してください。');
+  }
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -224,33 +251,7 @@ function getSettings_() {
     }
   }
 
-  // トップ画像IDはスプレッドシートではなくスクリプトプロパティ
-  // TOP_PAGE_IMAGE_ID から取得する（シート上の同名項目は無視）
-  const topImageId = getTopImageId_();
-
-  settings['トップ画像ID'] = topImageId;
-
-  // 予備のGoogle Drive画像URL。実際の表示は getTopImageDataUrl() を優先する。
-  settings['トップ画像URL'] = topImageId
-    ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(topImageId) + '&sz=w1600'
-    : '';
-
   return settings;
-}
-
-/*************************************************
- * トップ画像IDを取得
- *
- * スクリプトプロパティ TOP_PAGE_IMAGE_ID に設定した
- * DriveのファイルIDを使用（URLを貼り付けても可）
- *************************************************/
-function getTopImageId_() {
-
-  const value = PropertiesService
-    .getScriptProperties()
-    .getProperty('TOP_PAGE_IMAGE_ID');
-
-  return normalizeDriveFileId_(value);
 }
 
 /*************************************************
@@ -271,118 +272,16 @@ function normalizeDriveFileId_(value) {
 }
 
 /*************************************************
- * トップ画像をData URLとして取得
- *
- * Webアプリ利用者側のGoogle Drive公開設定に依存せず、
- * GASの実行ユーザーが参照できるDrive画像をブラウザへ
- * 直接渡します。
- *************************************************/
-function getTopImageDataUrl() {
-
-  // セキュリティのため、引数は受け取らずスクリプトプロパティのIDのみを使用
-  const normalizedId = getTopImageId_();
-
-  if (!normalizedId) {
-    return {
-      success: false,
-      message: 'トップ画像IDが設定されていません。スクリプトプロパティ TOP_PAGE_IMAGE_ID にDriveのファイルIDを設定してください。'
-    };
-  }
-
-  try {
-
-    const file = DriveApp.getFileById(normalizedId);
-    const mimeType = file.getMimeType();
-
-    if (!mimeType || mimeType.indexOf('image/') !== 0) {
-      return {
-        success: false,
-        message: '指定されたファイルが画像ではありません。'
-      };
-    }
-
-    // iPhoneなどのモバイルでは、数MBの元画像（特にHEIC）は表示できないことがあるため、
-    // Driveが生成する縮小版（JPEG/PNG）を優先する。
-    let blob = null;
-
-    try {
-      blob = fetchResizedImageBlob_(normalizedId);
-    } catch (e) {
-      blob = null;
-    }
-
-    if (!blob) {
-
-      // 縮小版が取れない場合は元画像を使う。ただし大きすぎる/HEIC系は返さない
-      const originalSize = file.getSize();
-
-      if (originalSize > 1.5 * 1024 * 1024 || /heic|heif/i.test(mimeType)) {
-        return {
-          success: false,
-          message: '画像が大きすぎるか形式が非対応です。1MB以下のJPEG/PNGに変換して差し替えてください。',
-          detail: mimeType + ' / ' + Math.round(originalSize / 1024) + 'KB'
-        };
-      }
-
-      blob = file.getBlob();
-    }
-
-    const bytes = blob.getBytes();
-    const outMime = blob.getContentType() || mimeType;
-
-    return {
-      success: true,
-      mimeType: outMime,
-      dataUrl: 'data:' + outMime + ';base64,' + Utilities.base64Encode(bytes),
-      fileName: file.getName(),
-      size: bytes.length
-    };
-
-  } catch (error) {
-
-    return {
-      success: false,
-      message: '画像を読み込めませんでした。DriveファイルIDとGAS実行ユーザーの権限を確認してください。',
-      detail: error.message
-    };
-  }
-}
-
-/*************************************************
- * Driveの縮小版画像を取得（幅1200px・JPEG/PNG）
- *
- * 取得できない場合は null を返す
- *************************************************/
-function fetchResizedImageBlob_(fileId) {
-
-  const url = 'https://drive.google.com/thumbnail?id=' +
-    encodeURIComponent(fileId) +
-    '&sz=w1200';
-
-  const response = UrlFetchApp.fetch(url, {
-    headers: {
-      Authorization: 'Bearer ' + ScriptApp.getOAuthToken()
-    },
-    muteHttpExceptions: true,
-    followRedirects: true
-  });
-
-  if (response.getResponseCode() !== 200) {
-    return null;
-  }
-
-  const blob = response.getBlob();
-  const type = blob.getContentType();
-
-  return type && type.indexOf('image/') === 0 ? blob : null;
-}
-
-/*************************************************
  * 設定保存
  *************************************************/
 function saveSettings(token, settings, userAgent) {
-
   requireAdmin_(token);
+  return withScriptLock_(function() {
+    return saveSettings_(settings, userAgent);
+  });
+}
+
+function saveSettings_(settings, userAgent) {
 
   const sheet = SpreadsheetApp
     .getActiveSpreadsheet()
@@ -410,11 +309,6 @@ function saveSettings(token, settings, userAgent) {
 
   Object.keys(settings).forEach(key => {
 
-    // トップ画像IDのみスクリプトプロパティで管理
-    if (key === 'トップ画像ID') {
-      return;
-    }
-
     let row = 0;
     for (let i = 1; i < values.length; i++) {
       if (values[i][0] === key) {
@@ -431,6 +325,7 @@ function saveSettings(token, settings, userAgent) {
   });
 
   updateSettingsTimestamp_();
+  invalidatePublicDataCache_();
   const savedSettings = getSettings_();
   recordAdminActionAccessLog_('サイト設定保存完了', userAgent);
   return savedSettings;
@@ -471,26 +366,19 @@ function updateSettingsTimestamp_() {
 
 /*************************************************
  * バナー情報取得
- * 管理用「設定」シートからメッセージと表示期限日を読み取る
+ * 設定データからメッセージと表示期限日を取り出す
  * 戻り値: { message: 本文, endDate: 'yyyy-MM-dd'（未設定なら空） }
  *************************************************/
-function getBanner_() {
+function getBanner_(settings) {
   const banner = { message: '', endDate: '' };
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SETTINGS);
-  if (!sheet || sheet.getLastRow() < 2) return banner;
-
-  const range = sheet.getDataRange();
-  const values = range.getValues();
-  const displayValues = range.getDisplayValues();
-
-  for (let i = 1; i < values.length; i++) {
-    const key = String(values[i][0] || '').trim();
-    if (key === 'バナーメッセージ') {
-      banner.message = String(displayValues[i][1] || '').trim();
-    } else if (key === 'バナー表示期限日') {
-      banner.endDate = toDateKey_(values[i][1]);
+  Object.keys(settings).forEach(function(key) {
+    const normalizedKey = String(key).trim();
+    if (normalizedKey === 'バナーメッセージ') {
+      banner.message = String(settings[key] || '').trim();
+    } else if (normalizedKey === 'バナー表示期限日') {
+      banner.endDate = toDateKey_(settings[key]);
     }
-  }
+  });
   return banner;
 }
 
@@ -505,11 +393,53 @@ function isBannerExpired_(endDate) {
 
 /*************************************************
  * 公開データ取得
+ *
+ * 結果を短時間だけ保持（キャッシュ）し、閲覧のたびにシートを読み込まないようにする。
+ * 保存・削除・表示順変更・設定保存のときは保持を破棄して、すぐ反映する。
+ * スプレッドシートを直接編集した場合は、最長 PUBLIC_DATA_CACHE_SECONDS 秒で反映される。
  *************************************************/
+const PUBLIC_DATA_CACHE_KEY = 'PUBLIC_DATA_V2';
+const PUBLIC_DATA_CACHE_SECONDS = 60;
+// CacheServiceは1件100KBまで。余裕を見て、超える場合は保持しない
+const PUBLIC_DATA_CACHE_MAX_CHARS = 90000;
+
 function getPublicData() {
-  const banner = getBanner_();
+  // 保持の読み書きに失敗しても、シートから読み込んで返す（保持は高速化のためだけに使う）
+  try {
+    const cached = CacheService.getScriptCache().get(PUBLIC_DATA_CACHE_KEY);
+    if (cached) return JSON.parse(cached);
+  } catch (error) {
+    console.error('公開データの保持内容を読み取れません:', error);
+  }
+
+  const data = buildPublicData_();
+
+  try {
+    const json = JSON.stringify(data);
+    if (json.length <= PUBLIC_DATA_CACHE_MAX_CHARS) {
+      CacheService.getScriptCache().put(PUBLIC_DATA_CACHE_KEY, json, PUBLIC_DATA_CACHE_SECONDS);
+    }
+  } catch (error) {
+    console.error('公開データを保持できません:', error);
+  }
+
+  return data;
+}
+
+// データを変更したときに呼び出す。破棄に失敗しても、保存・削除自体は失敗扱いにしない
+function invalidatePublicDataCache_() {
+  try {
+    CacheService.getScriptCache().remove(PUBLIC_DATA_CACHE_KEY);
+  } catch (error) {
+    console.error('公開データの保持を破棄できません:', error);
+  }
+}
+
+function buildPublicData_() {
+  const allSettings = getSettings_();
+  const banner = getBanner_(allSettings);
   return {
-    settings: getPublicSettings_(),
+    settings: getPublicSettings_(allSettings),
     // メッセージが空白、または表示期限切れの場合はデフォルト文言を表示
     bannerMessage: (!banner.message || isBannerExpired_(banner.endDate))
       ? DEFAULT_BANNER_MESSAGE
@@ -523,15 +453,12 @@ function getPublicData() {
 /*************************************************
  * 公開用設定：公開画面で必要な項目だけ返す
  *************************************************/
-function getPublicSettings_() {
-  const all = getSettings_();
+function getPublicSettings_(all) {
   const allowedKeys = [
     'クラブ名',
     'キャッチコピー',
     '連絡先',
-    '連絡先説明',
-    'トップ画像ID',
-    'トップ画像URL'
+    '連絡先説明'
   ];
   const result = {};
   allowedKeys.forEach(function(key) {
@@ -547,9 +474,10 @@ function getPublicSettings_() {
  *************************************************/
 function getAdminData(token) {
   requireAdmin_(token);
-  const banner = getBanner_();
+  const settings = getSettings_();
+  const banner = getBanner_(settings);
   return {
-    settings: getSettings_(),
+    settings: settings,
     bannerMessage: banner.message,
     bannerEndDate: banner.endDate,
     notices: getSheetData_(SHEET_NAMES.NOTICE, true),
@@ -575,16 +503,12 @@ function getSheetData_(sheetName, includePrivate) {
     return [];
   }
 
-  if (CONTENT_SHEET_HEADERS[sheetName]) {
-    const headerValues = sheet.getLastColumn()
-      ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
-      : [];
-    if (headerValues.indexOf('重要度') === -1) {
-      ensureTimestampColumns_(sheetName, CONTENT_SHEET_HEADERS[sheetName]);
-    }
+  let values = sheet.getDataRange().getValues();
+  if (CONTENT_SHEET_HEADERS[sheetName] &&
+      (!values.length || values[0].indexOf('重要度') === -1)) {
+    ensureTimestampColumns_(sheetName, CONTENT_SHEET_HEADERS[sheetName]);
+    values = sheet.getDataRange().getValues();
   }
-
-  const values = sheet.getDataRange().getValues();
 
   if (values.length <= 1) {
     return [];
@@ -630,16 +554,13 @@ function getSheetData_(sheetName, includePrivate) {
       }
     }
 
-    // 日付を文字列に変換
-    if (obj['日付'] instanceof Date) {
-      obj['日付'] = formatDate_(obj['日付']);
-    }
-
-    // 登録日時・更新日時は文字列で返す（画面には表示しない）
-    ['登録日時', '更新日時'].forEach(function(key) {
-      if (obj[key] instanceof Date) {
-        obj[key] = Utilities.formatDate(obj[key], tz, 'yyyy/MM/dd HH:mm:ss');
-      }
+    // Date型の値は、そのままブラウザへ返せないため文字列にする。
+    // 登録日時・更新日時は日時、それ以外（シートに残っている古い「日付」列など）は日付にする。
+    Object.keys(obj).forEach(function(key) {
+      if (!(obj[key] instanceof Date)) return;
+      obj[key] = (key === '登録日時' || key === '更新日時')
+        ? Utilities.formatDate(obj[key], tz, 'yyyy/MM/dd HH:mm:ss')
+        : toDateKey_(obj[key]);
     });
 
     result.push(obj);
@@ -661,21 +582,51 @@ function getSheetData_(sheetName, includePrivate) {
 }
 
 /*************************************************
- * お知らせ・イベント・スケジュールの保存
+ * お知らせ・イベント・スケジュールの保存（添付ファイルの追加・削除を含む）
  * type: notice / event / schedule
  *************************************************/
-function saveItem(token, type, data, userAgent) {
-
-  requireAdmin_(token);
-
-  const cfg = getTypeConfig_(type);
-  return saveItemWithAttachments_(cfg, data, [], userAgent);
-}
-
 function saveItemWithAttachments(token, type, data, uploads, userAgent) {
   requireAdmin_(token);
   const cfg = getTypeConfig_(type);
-  return saveItemWithAttachments_(cfg, data, uploads, userAgent);
+  return withScriptLock_(function() {
+    return saveItemWithAttachments_(cfg, data, uploads, userAgent);
+  });
+}
+
+/*************************************************
+ * 他の人が先に更新・削除していないかを確認する
+ * baseUpdatedAt: 画面で投稿を開いたときの更新日時。いまの更新日時と違えば、他の人が先に保存している。
+ * 古い画面などで基準が送られてこないときは、更新の確認だけを省く。
+ *************************************************/
+function assertItemUnchanged_(currentItem, baseUpdatedAt) {
+  if (!currentItem) {
+    throw new Error('他の人がこの投稿を削除しました。');
+  }
+  if (baseUpdatedAt !== undefined && baseUpdatedAt !== null &&
+      String(baseUpdatedAt) !== String(currentItem['更新日時'] || '')) {
+    throw new Error('他の人が先にこの投稿を更新しました。');
+  }
+}
+
+/*************************************************
+ * 内容の文字数と、セルに入るサイズを確認する
+ * html: sanitizeRichTextHtml_ を通した内容
+ *************************************************/
+function assertContentSize_(html) {
+  const text = html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+  if (text.length > CONTENT_MAX_LENGTH) {
+    throw new Error('内容は' + CONTENT_MAX_LENGTH + '文字以内で入力してください。（現在' + text.length + '文字）');
+  }
+  if (html.length >= CELL_MAX_LENGTH) {
+    throw new Error('表や色などの書式が多く、保存できません。内容を減らしてください。');
+  }
 }
 
 function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
@@ -686,6 +637,15 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
       return String(item.ID) === String(itemData.ID);
     })
     : null;
+
+  // 同じ投稿を同時に編集したときの上書きを防ぐ
+  const baseUpdatedAt = itemData['基準更新日時'];
+  delete itemData['基準更新日時'];
+  if (itemData.ID) assertItemUnchanged_(currentItem, baseUpdatedAt);
+
+  // 内容：許可したタグ・色などだけに整えてから、文字数と保存サイズを確認する（添付ファイルの保存より前）
+  itemData['内容'] = sanitizeRichTextHtml_(itemData['内容']);
+  assertContentSize_(itemData['内容']);
   if (!Array.isArray(attachmentInput)) {
     attachmentInput = currentItem ? currentItem['添付ファイル'] : [];
   }
@@ -740,6 +700,7 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
 
     itemData['添付ファイル'] = JSON.stringify(attachments);
     result = saveData_(cfg.sheet, itemData);
+    invalidatePublicDataCache_();
   } catch (error) {
     trashedFiles.forEach(function(file) {
       try {
@@ -764,14 +725,19 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
 /*************************************************
  * お知らせ・イベント・スケジュールの削除
  *************************************************/
-function deleteItem(token, type, id, userAgent) {
-
+function deleteItem(token, type, id, userAgent, baseUpdatedAt) {
   requireAdmin_(token);
-
   const cfg = getTypeConfig_(type);
-  const result = deleteData_(cfg.sheet, id);
-  recordAdminActionAccessLog_(cfg.label + '削除完了', userAgent);
-  return result;
+  return withScriptLock_(function() {
+    const currentItem = getSheetData_(cfg.sheet, true).find(function(item) {
+      return String(item.ID) === String(id);
+    });
+    assertItemUnchanged_(currentItem, baseUpdatedAt);
+    const result = deleteData_(cfg.sheet, id);
+    invalidatePublicDataCache_();
+    recordAdminActionAccessLog_(cfg.label + '削除完了', userAgent);
+    return result;
+  });
 }
 
 /*************************************************
@@ -783,6 +749,12 @@ function saveDisplayOrder(token, type, orderedIds, userAgent) {
   requireAdmin_(token);
   const cfg = getTypeConfig_(type);
   if (!Array.isArray(orderedIds)) throw new Error('表示順データが正しくありません。');
+  return withScriptLock_(function() {
+    return saveDisplayOrder_(cfg, orderedIds, userAgent);
+  });
+}
+
+function saveDisplayOrder_(cfg, orderedIds, userAgent) {
 
   const headers = ensureTimestampColumns_(cfg.sheet, CONTENT_SHEET_HEADERS[cfg.sheet]);
   const idColumn = headers.indexOf('ID') + 1;
@@ -800,15 +772,26 @@ function saveDisplayOrder(token, type, orderedIds, userAgent) {
   });
 
   const seen = {};
+  const pendingOrders = [];
   orderedIds.forEach(function(id, index) {
     const key = String(id);
     if (seen[key]) throw new Error('重複したデータが含まれています。');
     seen[key] = true;
     const rowNumber = rowById[key];
     if (!rowNumber) throw new Error('対象データが見つかりません。画面を再読み込みしてください。');
-    sheet.getRange(rowNumber, orderColumn).setValue(index + 1);
+    pendingOrders.push({ rowIndex: rowNumber - 2, order: index + 1 });
   });
 
+  if (pendingOrders.length) {
+    const orderRange = sheet.getRange(2, orderColumn, lastRow - 1, 1);
+    const orderValues = orderRange.getValues();
+    pendingOrders.forEach(function(update) {
+      orderValues[update.rowIndex][0] = update.order;
+    });
+    orderRange.setValues(orderValues);
+  }
+
+  invalidatePublicDataCache_();
   recordAdminActionAccessLog_(cfg.label + '表示順変更完了', userAgent);
   return true;
 }
@@ -868,7 +851,8 @@ function ensureTimestampColumns_(sheetName, baseHeaders) {
  *
  * スクリプトプロパティ COURT_DUTY_FOLDER_ID に
  * 保存先フォルダのID（またはフォルダURL）を設定する。
- * すべて管理者セッションが必要。公開画面からは使えない。
+ * 一覧取得とダウンロードは公開画面からも使える（getPublicCourtDuty～）。
+ * アップロードと削除は管理者セッションが必要。
  *************************************************/
 const COURT_DUTY_MAX_BYTES = 10 * 1024 * 1024; // 1ファイル10MBまで
 const COURT_DUTY_ALLOWED_EXT = ['pdf', 'xlsx', 'xls', 'docx', 'doc', 'csv', 'png', 'jpg', 'jpeg'];
@@ -1024,25 +1008,35 @@ function parseBoardAttachments_(value) {
   }
 }
 
-// ファイル一覧（更新日時の新しい順）
-function listCourtDutyFiles(token) {
-  requireAdmin_(token);
+// ファイル一覧（更新日時の新しい順）。管理画面・公開画面で共通
+function buildCourtDutyFileList_() {
   const folder = getCourtDutyFolder_();
   const tz = Session.getScriptTimeZone();
   const result = [];
   const files = folder.getFiles();
   while (files.hasNext()) {
     const f = files.next();
+    const updatedAt = f.getLastUpdated();
     result.push({
       id: f.getId(),
       name: f.getName(),
       size: f.getSize(),
-      updated: Utilities.formatDate(f.getLastUpdated(), tz, 'yyyy/MM/dd HH:mm'),
-      time: f.getLastUpdated().getTime()
+      updated: Utilities.formatDate(updatedAt, tz, 'yyyy/MM/dd HH:mm'),
+      time: updatedAt.getTime()
     });
   }
   result.sort(function(a, b) { return b.time - a.time; });
   return result;
+}
+
+function listCourtDutyFiles(token) {
+  requireAdmin_(token);
+  return buildCourtDutyFileList_();
+}
+
+// 公開画面用（ログイン不要・閲覧とダウンロードのみ）
+function getPublicCourtDutyFiles() {
+  return buildCourtDutyFileList_();
 }
 
 // 保存先フォルダ内のファイルだけを返す（他フォルダのファイルは操作させない）
@@ -1061,9 +1055,8 @@ function getCourtDutyFile_(folder, fileId) {
   throw new Error('このファイルは操作できません。');
 }
 
-// ダウンロード用にファイル本体をBase64で返す（保存先フォルダ内のファイルのみ）
-function getCourtDutyFileData(token, fileId) {
-  requireAdmin_(token);
+// ダウンロード用にファイル本体をBase64で返す（保存先フォルダ内のファイルのみ）。管理画面・公開画面で共通
+function buildCourtDutyFileData_(fileId) {
   const file = getCourtDutyFile_(getCourtDutyFolder_(), fileId);
   if (file.getSize() > COURT_DUTY_MAX_BYTES) throw new Error('ファイルが大きすぎます（10MBまで）。');
 
@@ -1073,6 +1066,16 @@ function getCourtDutyFileData(token, fileId) {
     mimeType: blob.getContentType() || 'application/octet-stream',
     base64: Utilities.base64Encode(blob.getBytes())
   };
+}
+
+function getCourtDutyFileData(token, fileId) {
+  requireAdmin_(token);
+  return buildCourtDutyFileData_(fileId);
+}
+
+// 公開画面用（ログイン不要）
+function getPublicCourtDutyFileData(fileId) {
+  return buildCourtDutyFileData_(fileId);
 }
 
 // 管理画面から選んだファイルをDriveの保存先フォルダへ保存
@@ -1167,7 +1170,13 @@ function saveData_(sheetName, data) {
     }
   }
 
-  const rowData = headers.map(function(header) {
+  // シートにある、この掲示板が管理していない列（古い「日付」列や、手で追加した列）は、
+  // 編集しても値を消さないように、いまのセルの値をそのまま残す
+  const existingValues = row > 0
+    ? sheet.getRange(row, 1, 1, headers.length).getValues()[0]
+    : null;
+
+  const rowData = headers.map(function(header, index) {
     if (header === 'ID') return id;
     if (header === '公開') {
       return data[header] === true || String(data[header]).toUpperCase() === 'TRUE';
@@ -1176,9 +1185,13 @@ function saveData_(sheetName, data) {
     if (header === '登録日時') return registrationTime;
     if (header === '更新日時') return now;
     if (header === '表示順') return displayOrder;
-    if (header === '内容') return sanitizeCell_(sanitizeRichTextHtml_(data[header]));
+    // 内容は、呼び出し元（saveItemWithAttachments_）で整形・確認済み
+    if (header === '内容') return sanitizeCell_(data[header]);
     if (header === '添付ファイル') {
       return typeof data[header] === 'string' ? data[header] : JSON.stringify(data[header] || []);
+    }
+    if (!Object.prototype.hasOwnProperty.call(data, header)) {
+      return existingValues ? existingValues[index] : '';
     }
     return sanitizeCell_(data[header]);
   });
@@ -1205,14 +1218,11 @@ function saveData_(sheetName, data) {
 }
 
 function sanitizeRichTextHtml_(value) {
-  const allowedColors = [
-    '#000000', '#d32f2f', '#ef6c00', '#f9a825',
-    '#2e7d32', '#1565c0', '#6a1b9a', '#ffffff'
-  ];
   const allowedTags = {
     b: true, strong: true, u: true, s: true, strike: true, del: true,
     i: true, em: true, a: true, span: true, br: true, p: true,
-    div: true, ul: true, ol: true, li: true
+    div: true, ul: true, ol: true, li: true,
+    table: true, tbody: true, tr: true, th: true, td: true
   };
   const html = String(value || '').replace(/<!--[\s\S]*?-->/g, '');
   return html.replace(/<\/?([a-z][a-z0-9]*)\b([^>]*)>/gi, function(tag, rawName, attrs) {
@@ -1237,9 +1247,14 @@ function sanitizeRichTextHtml_(value) {
       const safeStyles = [];
       ['color', 'background-color'].forEach(function(property) {
         const match = style.match(new RegExp('(?:^|;)\\s*' + property + '\\s*:\\s*(#[0-9a-f]{6})\\s*(?:;|$)', 'i'));
-        const color = match && match[1].toLowerCase();
-        if (allowedColors.indexOf(color) !== -1) safeStyles.push(property + ':' + color);
+        // 色の一覧との照合はしない。#rrggbb の形式の値だけを残す（それ以外の style の内容は捨てる）
+        if (match) safeStyles.push(property + ':' + match[1].toLowerCase());
       });
+      // 文字サイズは「数字+px」の形で、10〜72pxの範囲だけ残す
+      const sizeMatch = style.match(/(?:^|;)\s*font-size\s*:\s*(\d{2})px\s*(?:;|$)/i);
+      if (sizeMatch && Number(sizeMatch[1]) >= 10 && Number(sizeMatch[1]) <= 72) {
+        safeStyles.push('font-size:' + sizeMatch[1] + 'px');
+      }
       return safeStyles.length ? '<span style="' + safeStyles.join(';') + '">' : '<span>';
     }
 
