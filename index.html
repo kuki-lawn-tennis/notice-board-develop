@@ -53,19 +53,19 @@
 
         <button class="menu-card" onclick="showPage('notices')">
           <div class="menu-icon">📢</div>
-          <div class="menu-text">お知らせ</div>
+          <div class="menu-text" id="menuTextNotices">お知らせ</div>
           <div class="menu-arrow">›</div>
         </button>
 
         <button class="menu-card" onclick="showPage('events')">
           <div class="menu-icon">🎾</div>
-          <div class="menu-text">イベント情報</div>
+          <div class="menu-text" id="menuTextEvents">イベント情報</div>
           <div class="menu-arrow">›</div>
         </button>
 
         <button class="menu-card" onclick="showPage('schedules')">
           <div class="menu-icon">📅</div>
-          <div class="menu-text">スケジュール</div>
+          <div class="menu-text" id="menuTextSchedules">スケジュール</div>
           <div class="menu-arrow">›</div>
         </button>
 
@@ -406,6 +406,7 @@
       <div id="editContent" class="rich-editor" contenteditable="true" role="textbox"
            aria-multiline="true" aria-label="内容"></div>
       <div class="content-clear-row">
+        <span id="editContentCount" class="content-count" aria-live="polite">0/20000</span>
         <button type="button" class="content-clear-button" onclick="clearContentField_('editContent')">クリア</button>
       </div>
     </div>
@@ -1003,9 +1004,11 @@
         applySettings(data.settings);
         applyBannerMessage_(data.bannerMessage);
 
-        renderPublicList_(data.notices, 'noticeList', 'タイトル', 'お知らせはありません。');
-        renderPublicList_(data.events, 'eventList', 'タイトル', 'イベント情報はありません。');
-        renderPublicList_(data.schedules, 'scheduleList', 'タイトル', 'スケジュールはありません。');
+        syncSeenRecords_(data);
+        renderPublicList_(data.notices, 'noticeList', 'タイトル', 'お知らせはありません。', 'notices');
+        renderPublicList_(data.events, 'eventList', 'タイトル', 'イベント情報はありません。', 'events');
+        renderPublicList_(data.schedules, 'scheduleList', 'タイトル', 'スケジュールはありません。', 'schedules');
+        updateHomeBadges_();
 
       })
       .catch(function(error) {
@@ -1149,6 +1152,10 @@
   // keepUrl: true のときは、URLを変えない（URLから開いたときなど）
   function showPage(pageId, keepUrl) {
 
+    // 一覧を離れるとき、「重要」の投稿を見たことにする
+    const leavingPage = document.querySelector('.page.active');
+    if (leavingPage && leavingPage.id !== pageId) markImportantSeen_(leavingPage.id);
+
     document.querySelectorAll('.page').forEach(function(page) {
       page.classList.remove('active');
     });
@@ -1189,13 +1196,148 @@
       recordTopAccessSummary_();
     }
 
+    // 新着の目印を、記録に合わせて更新する
+    if (NEW_BADGE_TYPES.indexOf(pageId) !== -1) syncNewBadges_(pageId);
+    if (pageId === 'home') updateHomeBadges_();
+
   }
+
+  /* =====================================
+     新着の目印（🆕）
+     この端末のlocalStorageに、見た投稿とそのときの更新日時を記録する。
+     まだ見ていない投稿、または見たあとに更新された投稿のタイトルに🆕を付ける。
+       ・通常の投稿：タイトルを開いたときに「見た」にする
+       ・重要な投稿：一覧の画面を離れたとき（画面を閉じたときを含む）に「見た」にする
+       ・初めて使う端末では、その時点の投稿をすべて「見た」にして始める
+     端末ごとの記録なので、別の端末やブラウザーのデータを消した後は、記録が分かれる。
+  ====================================== */
+
+  const SEEN_KEY_PREFIX = 'tennisBoardSeen:';
+  const NEW_BADGE_TYPES = ['notices', 'events', 'schedules'];
+  const NEW_BADGE_HTML = ' <span class="new-badge" aria-label="新着">🆕</span>';
+  const MENU_TEXT_IDS = { notices: 'menuTextNotices', events: 'menuTextEvents', schedules: 'menuTextSchedules' };
+  const PUBLIC_DATA_KEYS = { notices: 'notices', events: 'events', schedules: 'schedules' };
+
+  // 最後に取得した公開データ（種類ごとの投稿の一覧）
+  let publicItems_ = null;
+
+  // 見た投稿の記録 { 投稿ID: 更新日時 }。記録がなければ null
+  function readSeen_(type) {
+    try {
+      const raw = localStorage.getItem(SEEN_KEY_PREFIX + type);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function writeSeen_(type, seen) {
+    try {
+      localStorage.setItem(SEEN_KEY_PREFIX + type, JSON.stringify(seen));
+    } catch (error) {
+      // 保存できない環境では、目印を出さないだけ
+    }
+  }
+
+  function itemVersion_(item) {
+    return String(item && item.更新日時 || '');
+  }
+
+  function isUnreadItem_(type, item) {
+    const seen = readSeen_(type);
+    if (!seen || !item) return false;
+    return !Object.prototype.hasOwnProperty.call(seen, String(item.ID)) ||
+      seen[String(item.ID)] !== itemVersion_(item);
+  }
+
+  // 公開データを取得したとき：初回は全部を「見た」にして始め、なくなった投稿の記録は消す
+  function syncSeenRecords_(data) {
+    publicItems_ = {};
+    NEW_BADGE_TYPES.forEach(function(type) {
+      const items = Array.isArray(data[PUBLIC_DATA_KEYS[type]]) ? data[PUBLIC_DATA_KEYS[type]] : [];
+      publicItems_[type] = items;
+
+      const previous = readSeen_(type);
+      const next = {};
+      items.forEach(function(item) {
+        const id = String(item.ID);
+        if (!previous) {
+          next[id] = itemVersion_(item);
+        } else if (Object.prototype.hasOwnProperty.call(previous, id)) {
+          next[id] = previous[id];
+        }
+      });
+      if (!previous || Object.keys(next).length !== Object.keys(previous).length) writeSeen_(type, next);
+    });
+  }
+
+  function markItemSeen_(type, item) {
+    const seen = readSeen_(type);
+    if (!seen) return;
+    seen[String(item.ID)] = itemVersion_(item);
+    writeSeen_(type, seen);
+    updateHomeBadges_();
+  }
+
+  // 一覧の「重要」の投稿を、見たことにする
+  function markImportantSeen_(type) {
+    if (NEW_BADGE_TYPES.indexOf(type) === -1 || !publicItems_) return;
+    const seen = readSeen_(type);
+    if (!seen) return;
+    let changed = false;
+    publicItems_[type].forEach(function(item) {
+      if (Number(item.重要度) !== 1) return;
+      const id = String(item.ID);
+      if (seen[id] === itemVersion_(item)) return;
+      seen[id] = itemVersion_(item);
+      changed = true;
+    });
+    if (changed) writeSeen_(type, seen);
+  }
+
+  // 一覧の画面を開いたとき、画面の🆕を記録に合わせる
+  function syncNewBadges_(type) {
+    if (!publicItems_) return;
+    const listId = { notices: 'noticeList', events: 'eventList', schedules: 'scheduleList' }[type];
+    document.querySelectorAll('#' + listId + ' .list-card').forEach(function(card) {
+      const item = publicItems_[type].find(function(entry) { return String(entry.ID) === card.dataset.itemId; });
+      const title = card.querySelector('.list-title');
+      const badge = title && title.querySelector('.new-badge');
+      const unread = isUnreadItem_(type, item);
+      if (unread && !badge) title.insertAdjacentHTML('beforeend', NEW_BADGE_HTML);
+      if (!unread && badge) badge.remove();
+    });
+  }
+
+  // ホーム画面のメニューに、未読の投稿がある種類の🆕を出す
+  function updateHomeBadges_() {
+    if (!publicItems_) return;
+    NEW_BADGE_TYPES.forEach(function(type) {
+      const menuText = document.getElementById(MENU_TEXT_IDS[type]);
+      if (!menuText) return;
+      const hasUnread = publicItems_[type].some(function(item) { return isUnreadItem_(type, item); });
+      const badge = menuText.querySelector('.new-badge');
+      if (hasUnread && !badge) menuText.insertAdjacentHTML('beforeend', NEW_BADGE_HTML);
+      if (!hasUnread && badge) badge.remove();
+    });
+  }
+
+  // 一覧を開いたまま画面を閉じた・アプリを切り替えたときも、「重要」の投稿を見たことにする
+  function markActiveListSeen_() {
+    const activePage = document.querySelector('.page.active');
+    if (activePage) markImportantSeen_(activePage.id);
+  }
+  window.addEventListener('pagehide', markActiveListSeen_);
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden') markActiveListSeen_();
+  });
 
   /* =====================================
      公開リスト表示
   ====================================== */
 
-  function renderPublicList_(data, containerId, titleField, emptyMessage) {
+  function renderPublicList_(data, containerId, titleField, emptyMessage, type) {
     const container = document.getElementById(containerId);
     container.innerHTML = '';
 
@@ -1209,9 +1351,11 @@
       const card = document.createElement(isImportant ? 'div' : 'details');
       card.className = 'list-card';
       if (isImportant) card.classList.add('list-card-important');
+      card.dataset.itemId = String(item.ID);
       card.innerHTML =
         (isImportant ? '<div class="list-title">' : '<summary class="list-title">') +
         escapeHtml(item[titleField]) +
+        (isUnreadItem_(type, item) ? NEW_BADGE_HTML : '') +
         (isImportant ? '</div>' : '</summary>') +
         '<div class="list-details">' +
         '<div class="list-content">' + sanitizeRichTextHtml_(item.内容) + '</div>' +
@@ -1219,6 +1363,9 @@
       if (!isImportant) {
         card.addEventListener('toggle', function() {
           if (!card.open) return;
+          markItemSeen_(type, item);
+          const badge = card.querySelector('.new-badge');
+          if (badge) badge.remove();
           document.querySelectorAll('.list-card[open]').forEach(function(openCard) {
             if (openCard !== card) openCard.open = false;
           });
@@ -1823,6 +1970,34 @@
   let editBaseUpdatedAt_ = null;
   let editBaseDisplayOrder_ = null;
 
+  // 内容の文字数の上限（画面に見える文字の数。GAS側の CONTENT_MAX_LENGTH と同じ値）
+  const EDIT_CONTENT_MAX_LENGTH = 20000;
+  // スプレッドシート1セルの上限（タグを含む。GAS側の CELL_MAX_LENGTH と同じ値）
+  const EDIT_CELL_MAX_LENGTH = 50000;
+
+  function getEditContentLength_() {
+    return document.getElementById('editContent').textContent.length;
+  }
+
+  function updateEditContentCount_() {
+    const length = getEditContentLength_();
+    const counter = document.getElementById('editContentCount');
+    counter.textContent = length + '/' + EDIT_CONTENT_MAX_LENGTH;
+    counter.classList.toggle('over', length > EDIT_CONTENT_MAX_LENGTH);
+  }
+
+  // 保存できない内容のときのメッセージ（問題がなければ空文字）
+  function getEditContentError_() {
+    const length = getEditContentLength_();
+    if (length > EDIT_CONTENT_MAX_LENGTH) {
+      return '内容は' + EDIT_CONTENT_MAX_LENGTH + '文字以内で入力してください。（現在' + length + '文字）';
+    }
+    if (sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML).length >= EDIT_CELL_MAX_LENGTH) {
+      return '表や色などの書式が多く、保存できません。内容を減らしてください。';
+    }
+    return '';
+  }
+
   function openEditModal(id) {
 
     const cfg = TYPE_CONFIG[currentManager];
@@ -2058,6 +2233,11 @@
   function initializeRichEditor_() {
     const toolbar = document.getElementById('richToolbar');
     const editor = document.getElementById('editContent');
+
+    // 入力・貼り付け・表の操作・下書きの復元など、内容が変わるたびに文字数を更新する
+    new MutationObserver(updateEditContentCount_)
+      .observe(editor, { childList: true, subtree: true, characterData: true });
+    updateEditContentCount_();
     toolbar.addEventListener('mousedown', function(event) {
       if (event.target.closest('button')) event.preventDefault();
     });
@@ -2819,6 +2999,12 @@
     const displayOrder = Number(displayOrderValue);
     if (displayOrderValue === '' || !Number.isInteger(displayOrder) || displayOrder < 1) {
       showToast('表示順は1以上の整数で入力してください。');
+      return;
+    }
+
+    const contentError = getEditContentError_();
+    if (contentError) {
+      showToast(contentError);
       return;
     }
 

@@ -8,6 +8,10 @@ const DEFAULT_BANNER_MESSAGE = '新しいお知らせがありません。';
 // 管理者ログインの有効時間（最後の操作から）
 const ADMIN_SESSION_SECONDS = 1800;
 
+// 内容の文字数の上限（画面に見える文字の数）と、スプレッドシート1セルの上限（タグを含む）
+const CONTENT_MAX_LENGTH = 20000;
+const CELL_MAX_LENGTH = 50000;
+
 const SHEET_NAMES = {
   SETTINGS: '設定',
   NOTICE: 'お知らせ',
@@ -604,6 +608,27 @@ function assertItemUnchanged_(currentItem, baseUpdatedAt) {
   }
 }
 
+/*************************************************
+ * 内容の文字数と、セルに入るサイズを確認する
+ * html: sanitizeRichTextHtml_ を通した内容
+ *************************************************/
+function assertContentSize_(html) {
+  const text = html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+  if (text.length > CONTENT_MAX_LENGTH) {
+    throw new Error('内容は' + CONTENT_MAX_LENGTH + '文字以内で入力してください。（現在' + text.length + '文字）');
+  }
+  if (html.length >= CELL_MAX_LENGTH) {
+    throw new Error('表や色などの書式が多く、保存できません。内容を減らしてください。');
+  }
+}
+
 function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
   const itemData = Object.assign({}, data || {});
   let attachmentInput = itemData['添付ファイル'];
@@ -617,6 +642,10 @@ function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
   const baseUpdatedAt = itemData['基準更新日時'];
   delete itemData['基準更新日時'];
   if (itemData.ID) assertItemUnchanged_(currentItem, baseUpdatedAt);
+
+  // 内容：許可したタグ・色などだけに整えてから、文字数と保存サイズを確認する（添付ファイルの保存より前）
+  itemData['内容'] = sanitizeRichTextHtml_(itemData['内容']);
+  assertContentSize_(itemData['内容']);
   if (!Array.isArray(attachmentInput)) {
     attachmentInput = currentItem ? currentItem['添付ファイル'] : [];
   }
@@ -1156,7 +1185,8 @@ function saveData_(sheetName, data) {
     if (header === '登録日時') return registrationTime;
     if (header === '更新日時') return now;
     if (header === '表示順') return displayOrder;
-    if (header === '内容') return sanitizeCell_(sanitizeRichTextHtml_(data[header]));
+    // 内容は、呼び出し元（saveItemWithAttachments_）で整形・確認済み
+    if (header === '内容') return sanitizeCell_(data[header]);
     if (header === '添付ファイル') {
       return typeof data[header] === 'string' ? data[header] : JSON.stringify(data[header] || []);
     }
