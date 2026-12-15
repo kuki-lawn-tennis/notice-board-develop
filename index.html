@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8">
   <base target="_top">
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,6 +11,13 @@
   <title>久喜ローンテニスクラブ掲示板</title>
 
   <link rel="stylesheet" href="style.css">
+
+  <!-- アイコン（ブラウザー・iPhone・Android） -->
+  <link rel="icon" href="images/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#ffffff">
 </head>
 
 <body>
@@ -28,9 +36,9 @@
     <div class="hero">
 
       <img id="heroImage"
-           referrerpolicy="no-referrer"
-           src=""
-           alt="久喜ローンテニスクラブ">
+           src="images/TopPageImage.jpeg"
+           alt="久喜ローンテニスクラブ"
+           onerror="this.style.display='none'">
 
       <div class="hero-overlay">
         <div id="heroTitle" class="hero-title">久喜ローンテニスクラブ</div>
@@ -45,19 +53,25 @@
 
         <button class="menu-card" onclick="showPage('notices')">
           <div class="menu-icon">📢</div>
-          <div class="menu-text">お知らせ</div>
+          <div class="menu-text" id="menuTextNotices">お知らせ</div>
           <div class="menu-arrow">›</div>
         </button>
 
         <button class="menu-card" onclick="showPage('events')">
           <div class="menu-icon">🎾</div>
-          <div class="menu-text">イベント情報</div>
+          <div class="menu-text" id="menuTextEvents">イベント情報</div>
           <div class="menu-arrow">›</div>
         </button>
 
         <button class="menu-card" onclick="showPage('schedules')">
           <div class="menu-icon">📅</div>
-          <div class="menu-text">スケジュール</div>
+          <div class="menu-text" id="menuTextSchedules">スケジュール</div>
+          <div class="menu-arrow">›</div>
+        </button>
+
+        <button class="menu-card" onclick="openPublicCourtDuty()">
+          <div class="menu-icon">🗒️</div>
+          <div class="menu-text">コート当番</div>
           <div class="menu-arrow">›</div>
         </button>
 
@@ -80,7 +94,7 @@
 
     <!-- 便利ツールのリンク（ホーム画面のフッター）
          ※ 名称とURLは実際のものに書き換えてください -->
-    <details class="home-footer" close>
+    <details class="home-footer">
       <summary class="home-footer-title">便利ツール</summary>
       <div class="home-footer-links">
         <a class="home-footer-link" href="https://kuki-lawn-tennis.github.io/random/" target="_blank" rel="noopener noreferrer">乱数表</a>
@@ -140,6 +154,25 @@
     </div>
 
     <div id="scheduleList" class="list"></div>
+
+    <div class="page-footer">
+      <button class="secondary-button" onclick="showPage('home')">↩️ ホームに戻る</button>
+    </div>
+
+  </div>
+
+  <!-- =====================================
+       コート当番（公開：ダウンロードのみ）
+  ====================================== -->
+
+  <div id="courtPublic" class="page">
+
+    <div class="page-header">
+      <button class="back-button" onclick="showPage('home')">↩️</button>
+      <div class="page-title">コート当番</div>
+    </div>
+
+    <div id="courtPublicList" class="list"></div>
 
     <div class="page-footer">
       <button class="secondary-button" onclick="showPage('home')">↩️ ホームに戻る</button>
@@ -228,7 +261,7 @@
 
       <button class="admin-menu-button" onclick="openManager('schedule')">📅 スケジュール管理</button>
 
-      <button class="admin-menu-button" onclick="openCourtDuty()">🎾 コート当番</button>
+      <button class="admin-menu-button" onclick="openCourtDuty()">🗒️ コート当番</button>
 
       <button class="admin-menu-button" onclick="openManager('settings')">⚙️ サイト設定</button>
 
@@ -319,18 +352,31 @@
     <div id="contentGroup" class="form-group">
       <label class="form-label">内容</label>
       <div id="richToolbar" class="rich-toolbar" role="toolbar" aria-label="文字装飾">
+        <select id="richFontSize" class="rich-size-select" title="サイズ" aria-label="サイズ">
+          <option value="">サイズ</option>
+          <option value="standard">標準</option>
+          <option value="18">18</option>
+          <option value="20">20</option>
+          <option value="22">22</option>
+          <option value="24">24</option>
+          <option value="26">26</option>
+          <option value="28">28</option>
+          <option value="30">30</option>
+          <option value="32">32</option>
+        </select>
         <button type="button" class="rich-tool-button" data-rich-command="bold" title="太字" aria-label="太字"><b>B</b></button>
         <button type="button" class="rich-tool-button" data-rich-command="underline" title="アンダーライン" aria-label="アンダーライン"><u>U</u></button>
         <button type="button" class="rich-tool-button" data-rich-command="strikeThrough" title="取り消し線" aria-label="取り消し線"><s>S</s></button>
         <button type="button" class="rich-tool-button" data-rich-command="italic" title="斜体" aria-label="斜体"><i>I</i></button>
         <button type="button" class="rich-tool-button" data-rich-command="createLink" title="リンク" aria-label="リンク">🔗</button>
+        <button type="button" class="rich-tool-button" data-rich-table="insert" title="表を挿入" aria-label="表を挿入">▦ 表</button>
         <button type="button" class="rich-color-toggle" data-rich-label="文字色" data-rich-toggle="textColorPalette"
                 aria-controls="textColorPalette" aria-expanded="false">文字色 ▾</button>
         <div id="textColorPalette" class="rich-color-palette" hidden>
           <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#000000" title="文字色 黒" aria-label="文字色 黒"><span class="rich-color-swatch" style="background:#000000"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#d32f2f" title="文字色 赤" aria-label="文字色 赤"><span class="rich-color-swatch" style="background:#d32f2f"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#ef6c00" title="文字色 橙" aria-label="文字色 橙"><span class="rich-color-swatch" style="background:#ef6c00"></span></button>
-          <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#f9a825" title="文字色 黄" aria-label="文字色 黄"><span class="rich-color-swatch" style="background:#f9a825"></span></button>
+          <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#ffff00" title="文字色 黄" aria-label="文字色 黄"><span class="rich-color-swatch" style="background:#ffff00"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#2e7d32" title="文字色 緑" aria-label="文字色 緑"><span class="rich-color-swatch" style="background:#2e7d32"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#1565c0" title="文字色 青" aria-label="文字色 青"><span class="rich-color-swatch" style="background:#1565c0"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="foreColor" data-rich-color="#6a1b9a" title="文字色 紫" aria-label="文字色 紫"><span class="rich-color-swatch" style="background:#6a1b9a"></span></button>
@@ -342,16 +388,25 @@
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#000000" title="背景色 黒" aria-label="背景色 黒"><span class="rich-color-swatch" style="background:#000000"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#d32f2f" title="背景色 赤" aria-label="背景色 赤"><span class="rich-color-swatch" style="background:#d32f2f"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#ef6c00" title="背景色 橙" aria-label="背景色 橙"><span class="rich-color-swatch" style="background:#ef6c00"></span></button>
-          <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#f9a825" title="背景色 黄" aria-label="背景色 黄"><span class="rich-color-swatch" style="background:#f9a825"></span></button>
+          <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#ffff00" title="背景色 黄" aria-label="背景色 黄"><span class="rich-color-swatch" style="background:#ffff00"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#2e7d32" title="背景色 緑" aria-label="背景色 緑"><span class="rich-color-swatch" style="background:#2e7d32"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#1565c0" title="背景色 青" aria-label="背景色 青"><span class="rich-color-swatch" style="background:#1565c0"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#6a1b9a" title="背景色 紫" aria-label="背景色 紫"><span class="rich-color-swatch" style="background:#6a1b9a"></span></button>
           <button type="button" class="rich-color-button" data-rich-command="hiliteColor" data-rich-color="#ffffff" title="背景色 白" aria-label="背景色 白"><span class="rich-color-swatch" style="background:#ffffff"></span></button>
         </div>
+        <!-- 表の中にカーソルがあるときだけ表示する -->
+        <div id="tableTools" class="rich-table-tools" hidden>
+          <button type="button" class="rich-tool-button" data-rich-table="addRow">行追加</button>
+          <button type="button" class="rich-tool-button" data-rich-table="addCol">列追加</button>
+          <button type="button" class="rich-tool-button" data-rich-table="delRow">行削除</button>
+          <button type="button" class="rich-tool-button" data-rich-table="delCol">列削除</button>
+          <button type="button" class="rich-tool-button rich-tool-danger" data-rich-table="delTable">表削除</button>
+        </div>
       </div>
       <div id="editContent" class="rich-editor" contenteditable="true" role="textbox"
            aria-multiline="true" aria-label="内容"></div>
       <div class="content-clear-row">
+        <span id="editContentCount" class="content-count" aria-live="polite">0/20000</span>
         <button type="button" class="content-clear-button" onclick="clearContentField_('editContent')">クリア</button>
       </div>
     </div>
@@ -401,7 +456,7 @@
 
     <button class="primary-button" onclick="saveEdit()">保存</button>
 
-    <button class="secondary-button" onclick="closeModal()">キャンセル</button>
+    <button class="secondary-button" onclick="cancelEdit()">キャンセル</button>
 
   </div>
 
@@ -462,7 +517,61 @@
      Loading
 ====================================== -->
 
-<div id="loading" class="loading">処理中...</div>
+<!-- =====================================
+     確認・お知らせのダイアログ（ブラウザー標準のダイアログは使わない）
+====================================== -->
+
+<div id="appDialog" class="app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="appDialogMessage">
+  <div class="app-dialog-box">
+    <div id="appDialogMessage" class="app-dialog-message"></div>
+    <div class="app-dialog-actions">
+      <button type="button" id="appDialogCancel" class="secondary-button">キャンセル</button>
+      <button type="button" id="appDialogOk" class="primary-button">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- 表を挿入するときの、行数・列数の入力ダイアログ -->
+<div id="tableDialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="tableDialogTitle">
+  <div class="app-dialog-box">
+    <div id="tableDialogTitle" class="app-dialog-message">表を挿入</div>
+    <div class="table-dialog-fields">
+      <label class="table-dialog-field">
+        <span>行数</span>
+        <input id="tableDialogRows" type="number" inputmode="numeric" min="1" max="100" step="1">
+      </label>
+      <label class="table-dialog-field">
+        <span>列数</span>
+        <input id="tableDialogCols" type="number" inputmode="numeric" min="1" max="20" step="1">
+      </label>
+    </div>
+    <div id="tableDialogError" class="form-warning"></div>
+    <div class="app-dialog-actions">
+      <button type="button" id="tableDialogCancel" class="secondary-button">キャンセル</button>
+      <button type="button" id="tableDialogOk" class="primary-button">作成</button>
+    </div>
+  </div>
+</div>
+
+<!-- リンクを挿入するときの、URL入力ダイアログ -->
+<div id="linkDialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="linkDialogTitle">
+  <div class="app-dialog-box">
+    <div id="linkDialogTitle" class="app-dialog-message">リンクを挿入</div>
+    <div class="table-dialog-fields">
+      <input id="linkDialogUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off"
+             spellcheck="false" placeholder="https:// または mailto:" aria-label="リンク先URL">
+    </div>
+    <div id="linkDialogError" class="form-warning"></div>
+    <div class="app-dialog-actions">
+      <button type="button" id="linkDialogCancel" class="secondary-button">キャンセル</button>
+      <button type="button" id="linkDialogOk" class="primary-button">挿入</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading" class="loading">
+  <div class="loading-box">処理中...</div>
+</div>
 
 <!-- =====================================
      Toast
@@ -480,9 +589,14 @@
   const GAS_API_TIMEOUT_MS = 300000;
   const GAS_API_NONCE = Date.now() + '-' + Math.random().toString(36).slice(2);
   const RICH_TEXT_COLORS = [
-    '#000000', '#d32f2f', '#ef6c00', '#f9a825',
+    '#000000', '#d32f2f', '#ef6c00', '#ffff00',
     '#2e7d32', '#1565c0', '#6a1b9a', '#ffffff'
   ];
+  // 文字サイズ（px）。保存時はこの一覧にあるサイズだけ残す
+  const RICH_TEXT_FONT_SIZES = [18, 20, 22, 24, 26, 28, 30, 32];
+
+  // 以前の黄色。保存済みの投稿の色が消えないよう、新しい黄色として扱う
+  const RICH_TEXT_LEGACY_COLORS = { '#f9a825': '#ffff00' };
   const ITEM_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
   const ITEM_ATTACHMENT_MAX_FILES = 5;
   const gasApiFrame = document.createElement('iframe');
@@ -645,7 +759,9 @@
     if (message.success) {
       request.resolve(message.result);
     } else {
-      request.reject(new Error(message.error || 'GAS APIの処理に失敗しました。'));
+      const errorMessage = String(message.error || 'GAS APIの処理に失敗しました。');
+      if (errorMessage.indexOf(ADMIN_SESSION_ERROR) !== -1) handleAdminSessionExpired_();
+      request.reject(new Error(errorMessage));
     }
   });
 
@@ -716,7 +832,7 @@
   // 管理画面の種類ごとの設定
   const TYPE_CONFIG = {
     notice:   { title: 'お知らせ管理',     dataKey: 'notices',   nameLabel: 'タイトル',   titleField: 'タイトル' },
-    event:    { title: 'イベント管理',     dataKey: 'events',    nameLabel: 'イベント名', titleField: 'イベント名' },
+    event:    { title: 'イベント管理',     dataKey: 'events',    nameLabel: 'タイトル',   titleField: 'タイトル' },
     schedule: { title: 'スケジュール管理', dataKey: 'schedules', nameLabel: 'タイトル',   titleField: 'タイトル' }
   };
 
@@ -733,13 +849,82 @@
 
     initializeRichEditor_();
 
-    // 初回表示も「トップページを表示した1回」として詳細ログに記録
-    showPage('home');
+    // 開いたURLに応じたページを表示する（# が無い、または不明な場合はホーム）。
+    // 初回表示も「そのページを表示した1回」として詳細ログに記録する
+    showPageFromHash_();
+    lastHash_ = location.hash;
 
     // 公開データを取得
     loadPublicData();
 
+    // どのページから開いても、1日1回の日別集計の対象にする
+    recordTopAccessSummary_();
+
   };
+
+  // 現在のページのURLに戻す（履歴に1つ追加する）
+  function restoreUrl_() {
+    try {
+      history.pushState(null, '', location.pathname + location.search + lastHash_);
+    } catch (error) {
+      // URLを戻せない環境でも、画面はそのまま残す
+    }
+  }
+
+  // ブラウザーの「戻る」「進む」、またはURLの # の書き換えに合わせて表示を切り替える
+  window.addEventListener('hashchange', function() {
+
+    const targetHash = location.hash;
+
+    // 確認ダイアログの表示中は、移動しない
+    if (isAppDialogOpen_()) {
+      restoreUrl_();
+      return;
+    }
+
+    // 編集・設定のウィンドウを開いている間に戻ろうとしたとき、
+    // ログイン中に管理画面から出ようとしたときは、確認する
+    const inputOpen = isInputWindowOpen_();
+    const leavingAdmin = !!adminToken && targetHash.indexOf('#admin') !== 0;
+
+    if (!inputOpen && !leavingAdmin) {
+      showPageFromHash_();
+      lastHash_ = location.hash;
+      return;
+    }
+
+    // いったん元のページのURLに戻してから、確認の結果で移動する
+    // （ブラウザーによっては、移動の途中でダイアログを出せないため）
+    restoreUrl_();
+
+    let message;
+    if (inputOpen && leavingAdmin) {
+      message = '入力中の内容は保存されません。ログアウトして戻りますか？';
+    } else if (inputOpen) {
+      message = '入力中の内容は保存されません。戻りますか？';
+    } else {
+      message = 'ログアウトしますか？';
+    }
+
+    showConfirmDialog_(message).then(function(ok) {
+      if (!ok) return;
+
+      hideEditModal_();
+      hideSettingsModal_();
+      if (leavingAdmin) endAdminSession_();
+
+      // 戻ろうとしていたページへ移動する
+      try {
+        history.pushState(null, '', location.pathname + location.search + targetHash);
+      } catch (error) {
+        // URLを書き換えられない環境でも、画面の切り替えは続ける
+      }
+      showPageFromHash_();
+      lastHash_ = location.hash;
+
+      if (leavingAdmin) showToast('ログアウトしました。');
+    });
+  });
 
   /* =====================================
      アクセスログ
@@ -819,9 +1004,11 @@
         applySettings(data.settings);
         applyBannerMessage_(data.bannerMessage);
 
-        renderPublicList_(data.notices, 'noticeList', 'タイトル', 'お知らせはありません。');
-        renderPublicList_(data.events, 'eventList', 'イベント名', 'イベント情報はありません。');
-        renderPublicList_(data.schedules, 'scheduleList', 'タイトル', 'スケジュールはありません。');
+        syncSeenRecords_(data);
+        renderPublicList_(data.notices, 'noticeList', 'タイトル', 'お知らせはありません。', 'notices');
+        renderPublicList_(data.events, 'eventList', 'タイトル', 'イベント情報はありません。', 'events');
+        renderPublicList_(data.schedules, 'scheduleList', 'タイトル', 'スケジュールはありません。', 'schedules');
+        updateHomeBadges_();
 
       })
       .catch(function(error) {
@@ -861,20 +1048,6 @@
     document.getElementById('heroSubtitle').textContent =
       settings['キャッチコピー'] || 'みんなで楽しくテニスを！！';
 
-    /* トップ画像 */
-
-    const heroImage = document.getElementById('heroImage');
-
-    heroImage.removeAttribute('src');
-    heroImage.style.display = 'none';
-    heroImage.referrerPolicy = 'no-referrer';
-
-    if (settings['トップ画像ID']) {
-
-      // GASから画像本体を取得（Base64）
-      loadHeroImageFromServer_(heroImage, settings['トップ画像URL']);
-    }
-
     /* 連絡先 */
 
     const contactContent = document.getElementById('contactContent');
@@ -885,78 +1058,103 @@
   }
 
   /* =====================================
-     トップ画像：GAS経由（Base64）で取得
-  ====================================== */
-
-  function loadHeroImageFromServer_(heroImage, fallbackUrl) {
-
-    callGasApi_('getTopImageDataUrl', [])
-      .then(function(result) {
-
-        if (result && result.success && result.dataUrl) {
-
-          heroImage.onload = function() {
-            heroImage.style.display = 'block';
-          };
-
-          heroImage.onerror = function() {
-            loadHeroImageFallback_(heroImage, fallbackUrl);
-          };
-
-          heroImage.src = result.dataUrl;
-
-        } else {
-
-          let errorWasReported = false;
-          if (result && result.message) {
-            console.error('トップ画像エラー:', result.message, result.detail || '');
-            showToast(result.message);
-            errorWasReported = true;
-          }
-
-          loadHeroImageFallback_(heroImage, fallbackUrl, errorWasReported);
-        }
-      })
-      .catch(function() {
-
-        console.error('トップ画像の取得に失敗しました（通信エラー・サイズ超過の可能性）');
-
-        loadHeroImageFallback_(heroImage, fallbackUrl);
-      });
-  }
-
-  /* =====================================
-     トップ画像フォールバック
-  ====================================== */
-
-  function loadHeroImageFallback_(imageElement, imageUrl, suppressErrorToast) {
-
-    if (!imageUrl) {
-      imageElement.style.display = 'none';
-      return;
-    }
-
-    imageElement.onload = function() {
-      imageElement.style.display = 'block';
-    };
-
-    imageElement.onerror = function() {
-      imageElement.style.display = 'none';
-      if (!suppressErrorToast) {
-        showToast('トップ画像を表示できませんでした。');
-      }
-    };
-
-    imageElement.referrerPolicy = 'no-referrer';
-    imageElement.src = imageUrl;
-
-  }
-
-  /* =====================================
      ページ切り替え
   ====================================== */
 
-  function showPage(pageId) {
+  // ページごとのURL（# 以降）
+  // 管理者の画面は、ログインしていないと開けない（未ログインならログイン画面を出し、
+  // ログイン後に、開こうとしていた画面へ進む）
+  const MANAGER_HASH_NAMES = { notice: 'notices', event: 'events', schedule: 'schedules' };
+  const MANAGER_TYPES_BY_HASH = { notices: 'notice', events: 'event', schedules: 'schedule' };
+
+  // 直前に表示していたページのURL（確認で「戻らない」を選んだときに、URLを戻すため）
+  let lastHash_ = '';
+
+  function getHashForPage_(pageId) {
+    switch (pageId) {
+      case 'home': return '';
+      case 'notices':
+      case 'events':
+      case 'schedules':
+      case 'contact':
+        return '#' + pageId;
+      case 'courtPublic': return '#court';
+      case 'adminLogin':
+        // 開こうとしている管理画面のURLを残す（ログイン後にその画面へ進むため）
+        return location.hash.indexOf('#admin') === 0 ? location.hash : '#admin';
+      case 'adminMenu': return '#admin';
+      case 'manager': return '#admin/' + MANAGER_HASH_NAMES[currentManager];
+      case 'courtDuty': return '#admin/court';
+      default: return null;
+    }
+  }
+
+  // URLの # から表示するページを決めて表示する
+  function showPageFromHash_() {
+
+    const key = location.hash.replace(/^#\/?/, '');
+
+    switch (key) {
+      case 'notices':
+      case 'events':
+      case 'schedules':
+      case 'contact':
+        showPage(key);
+        return;
+      case 'court':
+        openPublicCourtDuty();
+        return;
+      case 'admin':
+        if (adminToken) showPage('adminMenu'); else showAdminLogin();
+        return;
+      case 'admin/notices':
+      case 'admin/events':
+      case 'admin/schedules':
+        if (adminToken) openManager(MANAGER_TYPES_BY_HASH[key.slice('admin/'.length)]); else showAdminLogin();
+        return;
+      case 'admin/court':
+        if (adminToken) openCourtDuty(); else showAdminLogin();
+        return;
+      case 'admin/settings':
+        if (adminToken) {
+          // 設定は、管理メニューの上に開くウィンドウ（URLは変えない）
+          showPage('adminMenu', true);
+          openSettings();
+        } else {
+          showAdminLogin();
+        }
+        return;
+      default:
+        showPage('home');
+    }
+  }
+
+  // URLの # を書き換える（履歴に追加するので、「戻る」で前の画面に戻れる）
+  function setUrlHash_(hash) {
+    if (hash === null || hash === location.hash) {
+      lastHash_ = location.hash;
+      return;
+    }
+    try {
+      history.pushState(null, '', location.pathname + location.search + hash);
+    } catch (error) {
+      // URLを書き換えられない環境でも、画面の切り替えは続ける
+    }
+    lastHash_ = location.hash;
+  }
+
+  // 編集・設定のウィンドウが開いているか
+  function isInputWindowOpen_() {
+    return document.getElementById('editModal').style.display === 'block' ||
+      document.getElementById('settingsModal').style.display === 'block';
+  }
+
+  // keepUrl: true のときは、URLを変えない（URLから開いたときなど）
+  function showPage(pageId, keepUrl) {
+
+    // 一覧を離れるとき、「重要」の投稿を見たことにする
+    const leavingPage = document.querySelector('.page.active');
+    if (leavingPage && leavingPage.id !== pageId) markImportantSeen_(leavingPage.id);
 
     document.querySelectorAll('.page').forEach(function(page) {
       page.classList.remove('active');
@@ -967,6 +1165,8 @@
     if (page) {
       page.classList.add('active');
     }
+
+    if (!keepUrl) setUrlHash_(getHashForPage_(pageId));
 
     window.scrollTo(0, 0);
 
@@ -982,6 +1182,7 @@
       notices: 'お知らせ',
       events: 'イベント情報',
       schedules: 'スケジュール',
+      courtPublic: 'コート当番',
       contact: '連絡先',
       adminLogin: '管理者ログイン'
     };
@@ -995,13 +1196,148 @@
       recordTopAccessSummary_();
     }
 
+    // 新着の目印を、記録に合わせて更新する
+    if (NEW_BADGE_TYPES.indexOf(pageId) !== -1) syncNewBadges_(pageId);
+    if (pageId === 'home') updateHomeBadges_();
+
   }
+
+  /* =====================================
+     新着の目印（🆕）
+     この端末のlocalStorageに、見た投稿とそのときの更新日時を記録する。
+     まだ見ていない投稿、または見たあとに更新された投稿のタイトルに🆕を付ける。
+       ・通常の投稿：タイトルを開いたときに「見た」にする
+       ・重要な投稿：一覧の画面を離れたとき（画面を閉じたときを含む）に「見た」にする
+       ・初めて使う端末では、その時点の投稿をすべて「見た」にして始める
+     端末ごとの記録なので、別の端末やブラウザーのデータを消した後は、記録が分かれる。
+  ====================================== */
+
+  const SEEN_KEY_PREFIX = 'tennisBoardSeen:';
+  const NEW_BADGE_TYPES = ['notices', 'events', 'schedules'];
+  const NEW_BADGE_HTML = ' <span class="new-badge" aria-label="新着">🆕</span>';
+  const MENU_TEXT_IDS = { notices: 'menuTextNotices', events: 'menuTextEvents', schedules: 'menuTextSchedules' };
+  const PUBLIC_DATA_KEYS = { notices: 'notices', events: 'events', schedules: 'schedules' };
+
+  // 最後に取得した公開データ（種類ごとの投稿の一覧）
+  let publicItems_ = null;
+
+  // 見た投稿の記録 { 投稿ID: 更新日時 }。記録がなければ null
+  function readSeen_(type) {
+    try {
+      const raw = localStorage.getItem(SEEN_KEY_PREFIX + type);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function writeSeen_(type, seen) {
+    try {
+      localStorage.setItem(SEEN_KEY_PREFIX + type, JSON.stringify(seen));
+    } catch (error) {
+      // 保存できない環境では、目印を出さないだけ
+    }
+  }
+
+  function itemVersion_(item) {
+    return String(item && item.更新日時 || '');
+  }
+
+  function isUnreadItem_(type, item) {
+    const seen = readSeen_(type);
+    if (!seen || !item) return false;
+    return !Object.prototype.hasOwnProperty.call(seen, String(item.ID)) ||
+      seen[String(item.ID)] !== itemVersion_(item);
+  }
+
+  // 公開データを取得したとき：初回は全部を「見た」にして始め、なくなった投稿の記録は消す
+  function syncSeenRecords_(data) {
+    publicItems_ = {};
+    NEW_BADGE_TYPES.forEach(function(type) {
+      const items = Array.isArray(data[PUBLIC_DATA_KEYS[type]]) ? data[PUBLIC_DATA_KEYS[type]] : [];
+      publicItems_[type] = items;
+
+      const previous = readSeen_(type);
+      const next = {};
+      items.forEach(function(item) {
+        const id = String(item.ID);
+        if (!previous) {
+          next[id] = itemVersion_(item);
+        } else if (Object.prototype.hasOwnProperty.call(previous, id)) {
+          next[id] = previous[id];
+        }
+      });
+      if (!previous || Object.keys(next).length !== Object.keys(previous).length) writeSeen_(type, next);
+    });
+  }
+
+  function markItemSeen_(type, item) {
+    const seen = readSeen_(type);
+    if (!seen) return;
+    seen[String(item.ID)] = itemVersion_(item);
+    writeSeen_(type, seen);
+    updateHomeBadges_();
+  }
+
+  // 一覧の「重要」の投稿を、見たことにする
+  function markImportantSeen_(type) {
+    if (NEW_BADGE_TYPES.indexOf(type) === -1 || !publicItems_) return;
+    const seen = readSeen_(type);
+    if (!seen) return;
+    let changed = false;
+    publicItems_[type].forEach(function(item) {
+      if (Number(item.重要度) !== 1) return;
+      const id = String(item.ID);
+      if (seen[id] === itemVersion_(item)) return;
+      seen[id] = itemVersion_(item);
+      changed = true;
+    });
+    if (changed) writeSeen_(type, seen);
+  }
+
+  // 一覧の画面を開いたとき、画面の🆕を記録に合わせる
+  function syncNewBadges_(type) {
+    if (!publicItems_) return;
+    const listId = { notices: 'noticeList', events: 'eventList', schedules: 'scheduleList' }[type];
+    document.querySelectorAll('#' + listId + ' .list-card').forEach(function(card) {
+      const item = publicItems_[type].find(function(entry) { return String(entry.ID) === card.dataset.itemId; });
+      const title = card.querySelector('.list-title');
+      const badge = title && title.querySelector('.new-badge');
+      const unread = isUnreadItem_(type, item);
+      if (unread && !badge) title.insertAdjacentHTML('beforeend', NEW_BADGE_HTML);
+      if (!unread && badge) badge.remove();
+    });
+  }
+
+  // ホーム画面のメニューに、未読の投稿がある種類の🆕を出す
+  function updateHomeBadges_() {
+    if (!publicItems_) return;
+    NEW_BADGE_TYPES.forEach(function(type) {
+      const menuText = document.getElementById(MENU_TEXT_IDS[type]);
+      if (!menuText) return;
+      const hasUnread = publicItems_[type].some(function(item) { return isUnreadItem_(type, item); });
+      const badge = menuText.querySelector('.new-badge');
+      if (hasUnread && !badge) menuText.insertAdjacentHTML('beforeend', NEW_BADGE_HTML);
+      if (!hasUnread && badge) badge.remove();
+    });
+  }
+
+  // 一覧を開いたまま画面を閉じた・アプリを切り替えたときも、「重要」の投稿を見たことにする
+  function markActiveListSeen_() {
+    const activePage = document.querySelector('.page.active');
+    if (activePage) markImportantSeen_(activePage.id);
+  }
+  window.addEventListener('pagehide', markActiveListSeen_);
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden') markActiveListSeen_();
+  });
 
   /* =====================================
      公開リスト表示
   ====================================== */
 
-  function renderPublicList_(data, containerId, titleField, emptyMessage) {
+  function renderPublicList_(data, containerId, titleField, emptyMessage, type) {
     const container = document.getElementById(containerId);
     container.innerHTML = '';
 
@@ -1015,9 +1351,11 @@
       const card = document.createElement(isImportant ? 'div' : 'details');
       card.className = 'list-card';
       if (isImportant) card.classList.add('list-card-important');
+      card.dataset.itemId = String(item.ID);
       card.innerHTML =
         (isImportant ? '<div class="list-title">' : '<summary class="list-title">') +
         escapeHtml(item[titleField]) +
+        (isUnreadItem_(type, item) ? NEW_BADGE_HTML : '') +
         (isImportant ? '</div>' : '</summary>') +
         '<div class="list-details">' +
         '<div class="list-content">' + sanitizeRichTextHtml_(item.内容) + '</div>' +
@@ -1025,6 +1363,9 @@
       if (!isImportant) {
         card.addEventListener('toggle', function() {
           if (!card.open) return;
+          markItemSeen_(type, item);
+          const badge = card.querySelector('.new-badge');
+          if (badge) badge.remove();
           document.querySelectorAll('.list-card[open]').forEach(function(openCard) {
             if (openCard !== card) openCard.open = false;
           });
@@ -1103,7 +1444,8 @@
 
           adminToken = result;
           clearAdminPasswordInput_();
-          loadAdminData();
+          // ログイン後は、開こうとしていた管理画面（URLの # で指定）へ進む。指定がなければ管理メニュー
+          loadAdminData(showPageFromHash_);
 
         } else {
 
@@ -1218,7 +1560,8 @@
       content.innerHTML =
         '<div class="admin-list-date">表示順：' +
           escapeHtml(item.表示順 == null || item.表示順 === '' ? '未設定' : item.表示順) +
-          (isHidden ? ' (非公開設定中)' : ' (公開中)') + '</div>' +
+          (isHidden ? ' (非公開設定中' : ' (公開中') +
+          '・' + (Number(item.重要度) === 1 ? '重要)' : '通常)') + '</div>' +
         (title ? '<div class="admin-list-title">' + escapeHtml(title) + '</div>' : '') +
         '<div class="admin-actions"></div>';
 
@@ -1252,6 +1595,7 @@
   function autoScrollAdminListWhileDragging() {
     const state = adminDragState;
     if (!state) return;
+    state.scrollFrame = null;
 
     const edgeSize = 72;
     const maxSpeed = 14;
@@ -1267,9 +1611,13 @@
     if (scrollDelta) {
       window.scrollBy(0, scrollDelta);
       moveAdminCardToPointer_(state, state.clientX, state.clientY);
+      scheduleAdminAutoScroll_();
     }
+  }
 
-    state.scrollFrame = requestAnimationFrame(autoScrollAdminListWhileDragging);
+  function scheduleAdminAutoScroll_() {
+    if (!adminDragState || adminDragState.scrollFrame !== null) return;
+    adminDragState.scrollFrame = requestAnimationFrame(autoScrollAdminListWhileDragging);
   }
 
   function moveAdminCardToPointer_(state, clientX, clientY) {
@@ -1280,8 +1628,11 @@
     const insertAfter = clientY > rect.top + rect.height / 2;
     state.container.insertBefore(state.card, insertAfter ? targetCard.nextSibling : targetCard);
     state.moved = true;
-    state.container.querySelectorAll('.admin-list-card').forEach(function(node) { node.classList.remove('drag-over'); });
-    targetCard.classList.add('drag-over');
+    if (state.dragOverCard !== targetCard) {
+      if (state.dragOverCard) state.dragOverCard.classList.remove('drag-over');
+      targetCard.classList.add('drag-over');
+      state.dragOverCard = targetCard;
+    }
   }
 
   function startAdminCardDrag(event) {
@@ -1292,14 +1643,14 @@
     const container = document.getElementById('managerList');
     if (!card || !container) return;
     event.preventDefault();
-    adminDragState = { card: card, container: container, pointerId: event.pointerId, moved: false, clientX: event.clientX, clientY: event.clientY, scrollFrame: null };
+    adminDragState = { card: card, container: container, pointerId: event.pointerId, moved: false, clientX: event.clientX, clientY: event.clientY, scrollFrame: null, dragOverCard: null };
     card.classList.add('dragging');
     // Pointer Captureを使うと、一部のiPhoneブラウザーや埋め込み表示で
     // ドラッグ中の座標取得が不安定になるため、document側でイベントを追跡する。
     document.addEventListener('pointermove', moveAdminCardDrag, { passive: false });
     document.addEventListener('pointerup', finishAdminCardDrag);
     document.addEventListener('pointercancel', cancelAdminCardDrag);
-    adminDragState.scrollFrame = requestAnimationFrame(autoScrollAdminListWhileDragging);
+    scheduleAdminAutoScroll_();
   }
 
   function startAdminCardTouchDrag(event) {
@@ -1317,13 +1668,14 @@
       clientX: touch.clientX,
       clientY: touch.clientY,
       moved: false,
-      scrollFrame: null
+      scrollFrame: null,
+      dragOverCard: null
     };
     card.classList.add('dragging');
     document.addEventListener('touchmove', moveAdminCardTouchDrag, { passive: false });
     document.addEventListener('touchend', finishAdminCardTouchDrag);
     document.addEventListener('touchcancel', cancelAdminCardTouchDrag);
-    adminDragState.scrollFrame = requestAnimationFrame(autoScrollAdminListWhileDragging);
+    scheduleAdminAutoScroll_();
   }
 
   function findAdminDragTouch_(event) {
@@ -1343,6 +1695,7 @@
     adminDragState.clientX = touch.clientX;
     adminDragState.clientY = touch.clientY;
     moveAdminCardToPointer_(adminDragState, touch.clientX, touch.clientY);
+    scheduleAdminAutoScroll_();
   }
 
   function finishAdminCardTouchDrag(event) {
@@ -1362,15 +1715,16 @@
     adminDragState.clientX = event.clientX;
     adminDragState.clientY = event.clientY;
     moveAdminCardToPointer_(adminDragState, event.clientX, event.clientY);
+    scheduleAdminAutoScroll_();
   }
 
   // ドラッグ終了時の後始末（表示・イベント・状態をまとめて解除）。終了した状態を返す。
   function cleanupAdminDrag_() {
     const state = adminDragState;
     if (!state) return null;
-    if (state.scrollFrame) cancelAnimationFrame(state.scrollFrame);
+    if (state.scrollFrame !== null) cancelAnimationFrame(state.scrollFrame);
     state.card.classList.remove('dragging');
-    state.container.querySelectorAll('.admin-list-card').forEach(function(node) { node.classList.remove('drag-over'); });
+    if (state.dragOverCard) state.dragOverCard.classList.remove('drag-over');
     document.removeEventListener('pointermove', moveAdminCardDrag);
     document.removeEventListener('pointerup', finishAdminCardDrag);
     document.removeEventListener('pointercancel', cancelAdminCardDrag);
@@ -1429,16 +1783,28 @@
 
   function openCourtDuty() {
     showPage('courtDuty');
-    loadCourtDutyFiles();
+    loadCourtDutyFiles(true);
   }
 
-  function loadCourtDutyFiles() {
+  // 公開画面のコート当番（ダウンロードのみ。ログイン不要）
+  function openPublicCourtDuty() {
+    showPage('courtPublic');
+    loadCourtDutyFiles(false);
+  }
 
-    const container = document.getElementById('courtDutyList');
+  // isAdmin: true＝管理画面（削除ボタンあり）／false＝公開画面（ダウンロードのみ）
+  function loadCourtDutyFiles(isAdmin) {
+
+    if (isAdmin === undefined) isAdmin = true;
+
+    const container = document.getElementById(isAdmin ? 'courtDutyList' : 'courtPublicList');
+    const request = isAdmin
+      ? callGasApi_('listCourtDutyFiles', [adminToken])
+      : callGasApi_('getPublicCourtDutyFiles', []);
 
     showLoading();
 
-    callGasApi_('listCourtDutyFiles', [adminToken])
+    request
       .then(function(files) {
 
         hideLoading();
@@ -1461,16 +1827,19 @@
           const downloadButton = document.createElement('button');
           downloadButton.className = 'court-download-button';
           downloadButton.textContent = '⬇ ダウンロード';
-          downloadButton.addEventListener('click', function() { downloadCourtDutyFile(file.id); });
-
-          const deleteButton = document.createElement('button');
-          deleteButton.className = 'court-delete-button';
-          deleteButton.textContent = '削除';
-          deleteButton.addEventListener('click', function() { deleteCourtDutyFile(file.id, file.name); });
+          downloadButton.addEventListener('click', function() { downloadCourtDutyFile(file.id, isAdmin); });
 
           const actions = document.createElement('div');
           actions.className = 'court-file-actions';
-          actions.append(downloadButton, deleteButton);
+          actions.appendChild(downloadButton);
+
+          if (isAdmin) {
+            const deleteButton = document.createElement('button');
+            deleteButton.className = 'court-delete-button';
+            deleteButton.textContent = '削除';
+            deleteButton.addEventListener('click', function() { deleteCourtDutyFile(file.id, file.name); });
+            actions.appendChild(deleteButton);
+          }
 
           card.appendChild(actions);
           container.appendChild(card);
@@ -1483,11 +1852,17 @@
       });
   }
 
-  function downloadCourtDutyFile(fileId) {
+  function downloadCourtDutyFile(fileId, isAdmin) {
+
+    if (isAdmin === undefined) isAdmin = true;
 
     showLoading();
 
-    callGasApi_('getCourtDutyFileData', [adminToken, fileId])
+    const request = isAdmin
+      ? callGasApi_('getCourtDutyFileData', [adminToken, fileId])
+      : callGasApi_('getPublicCourtDutyFileData', [fileId]);
+
+    request
       .then(function(result) {
 
         hideLoading();
@@ -1546,7 +1921,7 @@
           hideLoading();
           input.value = '';
           showToast('ファイルはアップロードされました。');
-          loadCourtDutyFiles();
+          loadCourtDutyFiles(true);
         })
         .catch(function(error) {
           hideLoading();
@@ -1559,9 +1934,12 @@
 
   function deleteCourtDutyFile(fileId, fileName) {
 
-    if (!confirm('「' + fileName + '」を削除しますか？')) {
-      return;
-    }
+    showConfirmDialog_('「' + fileName + '」を削除しますか？').then(function(ok) {
+      if (ok) executeDeleteCourtDutyFile_(fileId);
+    });
+  }
+
+  function executeDeleteCourtDutyFile_(fileId) {
 
     showLoading();
 
@@ -1569,7 +1947,7 @@
       .then(function() {
         hideLoading();
         showToast('削除しました。');
-        loadCourtDutyFiles();
+        loadCourtDutyFiles(true);
       })
       .catch(function(error) {
         hideLoading();
@@ -1588,6 +1966,38 @@
      編集モーダル
   ====================================== */
 
+  // 編集画面を開いたときの更新日時と表示順（新規追加のときは null）
+  let editBaseUpdatedAt_ = null;
+  let editBaseDisplayOrder_ = null;
+
+  // 内容の文字数の上限（画面に見える文字の数。GAS側の CONTENT_MAX_LENGTH と同じ値）
+  const EDIT_CONTENT_MAX_LENGTH = 20000;
+  // スプレッドシート1セルの上限（タグを含む。GAS側の CELL_MAX_LENGTH と同じ値）
+  const EDIT_CELL_MAX_LENGTH = 50000;
+
+  function getEditContentLength_() {
+    return document.getElementById('editContent').textContent.length;
+  }
+
+  function updateEditContentCount_() {
+    const length = getEditContentLength_();
+    const counter = document.getElementById('editContentCount');
+    counter.textContent = length + '/' + EDIT_CONTENT_MAX_LENGTH;
+    counter.classList.toggle('over', length > EDIT_CONTENT_MAX_LENGTH);
+  }
+
+  // 保存できない内容のときのメッセージ（問題がなければ空文字）
+  function getEditContentError_() {
+    const length = getEditContentLength_();
+    if (length > EDIT_CONTENT_MAX_LENGTH) {
+      return '内容は' + EDIT_CONTENT_MAX_LENGTH + '文字以内で入力してください。（現在' + length + '文字）';
+    }
+    if (sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML).length >= EDIT_CELL_MAX_LENGTH) {
+      return '表や色などの書式が多く、保存できません。内容を減らしてください。';
+    }
+    return '';
+  }
+
   function openEditModal(id) {
 
     const cfg = TYPE_CONFIG[currentManager];
@@ -1598,6 +2008,8 @@
       : null;
 
     document.getElementById('editId').value = item ? item.ID : '';
+    // 開いた時点の更新日時。保存時にサーバーへ送り、他の人が先に更新していないか確認する
+    editBaseUpdatedAt_ = item ? String(item.更新日時 || '') : null;
     document.getElementById('editContent').innerHTML = sanitizeRichTextHtml_(item ? item.内容 : '');
     document.getElementById('editName').value = item ? (item[cfg.titleField] || '') : '';
     document.getElementById('editFiles').value = '';
@@ -1618,6 +2030,7 @@
       item && item.表示順 !== '' && item.表示順 != null
         ? item.表示順
         : maxDisplayOrder + 1;
+    editBaseDisplayOrder_ = item ? document.getElementById('editDisplayOrder').value : null;
 
     const publicValue = item && item.公開 === false ? 'FALSE' : 'TRUE';
     document.querySelectorAll('input[name="editPublic"]').forEach(function(input) {
@@ -1633,25 +2046,198 @@
 
     document.getElementById('editModal').style.display = 'block';
 
+    // 入力途中の保存：開いた時点の内容を基準にして、前回の続きがあれば復元するか確認する
+    startEditDraft_(currentManager, item ? item.ID : '');
+
   }
 
-  function closeModal() {
+  function hideEditModal_() {
+    flushEditDraft_();
+    stopEditDraftTimer_();
     document.getElementById('editModal').style.display = 'none';
   }
 
-  function clearContentField_(elementId) {
-    if (!confirm('入力した内容を消します。よろしいですか？')) return;
-    const field = document.getElementById(elementId);
-    if (field.isContentEditable) {
-      field.innerHTML = '';
-    } else {
-      field.value = '';
+  // 「キャンセル」ボタン：入力途中の内容も破棄する
+  function cancelEdit() {
+    removeEditDraft_();
+    editDraftKey_ = '';
+    hideEditModal_();
+  }
+
+  /* =====================================
+     入力途中の保存（この端末のlocalStorage）
+     保存せずに閉じた・画面が切れた場合でも、次に開いたときに続きから復元できる。
+     添付ファイルは保存できないため対象外。
+  ====================================== */
+
+  const EDIT_DRAFT_PREFIX = 'tennisBoardEditDraft:';
+  const EDIT_DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14日
+  const EDIT_DRAFT_INTERVAL_MS = 2000;
+
+  let editDraftKey_ = '';
+  let editDraftBase_ = '';
+  let editDraftReady_ = false; // 復元の確認が済むまでは、保存も削除もしない
+  let editDraftTimer_ = null;
+
+  // 編集画面の現在の入力内容
+  function collectEditForm_() {
+    const publicOption = document.querySelector('input[name="editPublic"]:checked');
+    const importanceOption = document.querySelector('input[name="editImportance"]:checked');
+    return {
+      name: document.getElementById('editName').value,
+      content: sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML),
+      displayOrder: document.getElementById('editDisplayOrder').value,
+      publicValue: publicOption ? publicOption.value : 'TRUE',
+      importance: importanceOption ? importanceOption.value : '0'
+    };
+  }
+
+  function applyEditForm_(form) {
+    document.getElementById('editName').value = form.name || '';
+    document.getElementById('editContent').innerHTML = sanitizeRichTextHtml_(form.content || '');
+    if (form.displayOrder !== undefined && form.displayOrder !== '') {
+      document.getElementById('editDisplayOrder').value = form.displayOrder;
     }
+    document.querySelectorAll('input[name="editPublic"]').forEach(function(input) {
+      input.checked = input.value === form.publicValue;
+    });
+    document.querySelectorAll('input[name="editImportance"]').forEach(function(input) {
+      input.checked = input.value === form.importance;
+    });
+  }
+
+  function readEditDraft_(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const draft = JSON.parse(raw);
+      if (!draft || !draft.form || Date.now() - Number(draft.savedAt) > EDIT_DRAFT_MAX_AGE_MS) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      return draft;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function removeEditDraft_() {
+    if (!editDraftKey_) return;
+    try {
+      localStorage.removeItem(editDraftKey_);
+    } catch (error) {
+      // 端末の設定で保存できない場合は、何もしない
+    }
+  }
+
+  // 開いた時点から内容が変わっていれば保存し、元に戻っていれば削除する
+  function flushEditDraft_() {
+    if (!editDraftKey_ || !editDraftReady_) return;
+    try {
+      const form = collectEditForm_();
+      if (JSON.stringify(form) === editDraftBase_) {
+        localStorage.removeItem(editDraftKey_);
+      } else {
+        localStorage.setItem(editDraftKey_, JSON.stringify({ savedAt: Date.now(), form: form }));
+      }
+    } catch (error) {
+      // 保存できない（容量不足・端末の設定）場合は、何もしない
+    }
+  }
+
+  function stopEditDraftTimer_() {
+    if (editDraftTimer_) {
+      clearInterval(editDraftTimer_);
+      editDraftTimer_ = null;
+    }
+  }
+
+  function startEditDraft_(type, id) {
+    stopEditDraftTimer_();
+    editDraftKey_ = EDIT_DRAFT_PREFIX + type + ':' + (id || 'new');
+    editDraftReady_ = false;
+    editDraftBase_ = JSON.stringify(collectEditForm_());
+
+    // 期限切れの下書きを片付ける
+    try {
+      Object.keys(localStorage).forEach(function(key) {
+        if (key.indexOf(EDIT_DRAFT_PREFIX) === 0) readEditDraft_(key);
+      });
+    } catch (error) {
+      // localStorageが使えない場合は、何もしない
+    }
+
+    const key = editDraftKey_;
+    const draft = readEditDraft_(key);
+    if (draft && JSON.stringify(draft.form) !== editDraftBase_) {
+      const savedAt = new Date(draft.savedAt);
+      const label = (savedAt.getMonth() + 1) + '/' + savedAt.getDate() + ' ' +
+        ('0' + savedAt.getHours()).slice(-2) + ':' + ('0' + savedAt.getMinutes()).slice(-2);
+      showConfirmDialog_(
+        '保存せずに閉じた入力内容があります（' + label + '）。\n続きから復元しますか？\n※添付ファイルは復元されません。',
+        { okLabel: '復元する', cancelLabel: '破棄する' }
+      ).then(function(restore) {
+        // 確認中に別の編集画面へ切り替わっていたら、何もしない
+        if (editDraftKey_ !== key) return;
+        if (restore) {
+          applyEditForm_(draft.form);
+          showToast('入力途中の内容を復元しました。');
+        } else {
+          removeEditDraft_();
+        }
+        editDraftReady_ = true;
+        startEditDraftTimer_();
+      });
+      return;
+    }
+
+    editDraftReady_ = true;
+    startEditDraftTimer_();
+  }
+
+  function startEditDraftTimer_() {
+    stopEditDraftTimer_();
+    editDraftTimer_ = setInterval(function() {
+      // 編集画面が閉じられていたら止める
+      if (document.getElementById('editModal').style.display !== 'block') {
+        stopEditDraftTimer_();
+        return;
+      }
+      flushEditDraft_();
+    }, EDIT_DRAFT_INTERVAL_MS);
+  }
+
+  // スマホでアプリを切り替えた・閉じたときにも、すぐ保存する
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden' &&
+        document.getElementById('editModal').style.display === 'block') {
+      flushEditDraft_();
+    }
+  });
+  window.addEventListener('pagehide', function() {
+    if (document.getElementById('editModal').style.display === 'block') flushEditDraft_();
+  });
+
+  function clearContentField_(elementId) {
+    showConfirmDialog_('入力した内容を消します。よろしいですか？').then(function(ok) {
+      if (!ok) return;
+      const field = document.getElementById(elementId);
+      if (field.isContentEditable) {
+        field.innerHTML = '';
+      } else {
+        field.value = '';
+      }
+    });
   }
 
   function initializeRichEditor_() {
     const toolbar = document.getElementById('richToolbar');
     const editor = document.getElementById('editContent');
+
+    // 入力・貼り付け・表の操作・下書きの復元など、内容が変わるたびに文字数を更新する
+    new MutationObserver(updateEditContentCount_)
+      .observe(editor, { childList: true, subtree: true, characterData: true });
+    updateEditContentCount_();
     toolbar.addEventListener('mousedown', function(event) {
       if (event.target.closest('button')) event.preventDefault();
     });
@@ -1666,19 +2252,21 @@
         return;
       }
 
+      const tableButton = event.target.closest('button[data-rich-table]');
+      if (tableButton) {
+        editor.focus();
+        if (tableButton.dataset.richTable === 'insert') openTableDialog_();
+        else operateRichTable_(tableButton.dataset.richTable);
+        return;
+      }
+
       const button = event.target.closest('button[data-rich-command]');
       if (!button) return;
       const command = button.dataset.richCommand;
       editor.focus();
 
       if (command === 'createLink') {
-        const url = window.prompt('リンク先URL（https:// または mailto:）');
-        if (!url) return;
-        if (!/^(https?:\/\/|mailto:)/i.test(url.trim())) {
-          showToast('https:// または mailto: で始まるURLを入力してください。');
-          return;
-        }
-        document.execCommand('createLink', false, url.trim());
+        openLinkDialog_();
       } else if (command === 'foreColor') {
         document.execCommand('foreColor', false, button.dataset.richColor);
       } else if (command === 'hiliteColor') {
@@ -1689,22 +2277,587 @@
         document.execCommand(command, false, null);
       }
     });
+    // 表の中にカーソルがあるときだけ、行・列・表の操作ボタンを出す
+    document.addEventListener('selectionchange', updateTableTools_);
+
+    // 文字サイズ：選択欄を操作すると編集欄の選択が外れることがあるため、直前の選択範囲を覚えておく
+    document.addEventListener('selectionchange', rememberRichSelection_);
+    // 選択欄に触れた瞬間（編集欄からカーソルが移る前）の選択範囲も覚えておく
+    document.getElementById('richFontSize').addEventListener('pointerdown', rememberRichSelection_);
+    document.getElementById('richFontSize').addEventListener('change', function(event) {
+      const value = event.target.value;
+      event.target.value = '';
+      if (value === 'standard') resetRichFontSize_();
+      else if (Number(value)) applyRichFontSize_(Number(value));
+    });
     editor.addEventListener('paste', function(event) {
       event.preventDefault();
-      const text = event.clipboardData && event.clipboardData.getData('text/plain');
-      if (text) document.execCommand('insertText', false, text);
+      const clipboard = event.clipboardData;
+      if (!clipboard) return;
+
+      // Excelなどの表をコピーしたものは、表として貼り付ける（表の中へ貼るときは文字だけ）
+      const inTable = !!getCurrentTableCell_();
+      const matrix = inTable ? null : readPastedTable_(clipboard);
+      if (matrix) {
+        if (matrix.length > RICH_TABLE_MAX_ROWS || matrix[0].length > RICH_TABLE_MAX_COLS) {
+          showToast('貼り付けた表が大きすぎます（最大' + RICH_TABLE_MAX_ROWS + '行×' + RICH_TABLE_MAX_COLS + '列）。');
+          return;
+        }
+        insertRichTable_(matrix.length, matrix[0].length, matrix);
+        return;
+      }
+
+      let text = clipboard.getData('text/plain');
+      if (!text) return;
+      // 表の中ではタブが入力欄の移動などに影響しないよう、空白に置き換える
+      if (inTable) text = text.replace(/\t/g, ' ');
+      document.execCommand('insertText', false, text);
     });
   }
 
+  /* =====================================
+     リッチテキストのリンク
+     標準の入力ボックス（window.prompt）は端末によって表示されないことがあるため、画面内のダイアログを使う
+  ====================================== */
+
+  // 開いたときのカーソル位置（入力欄へ移ると編集欄の選択が外れるため、覚えておく）
+  let linkDialogRange_ = null;
+
+  function openLinkDialog_() {
+    const editor = document.getElementById('editContent');
+    const selection = window.getSelection();
+    linkDialogRange_ = selection.rangeCount && editor.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
+
+    const urlInput = document.getElementById('linkDialogUrl');
+    urlInput.value = 'https://';
+    document.getElementById('linkDialogError').style.display = 'none';
+
+    document.getElementById('linkDialog').style.display = 'flex';
+    urlInput.focus();
+    urlInput.setSelectionRange(urlInput.value.length, urlInput.value.length);
+  }
+
+  function closeLinkDialog_() {
+    document.getElementById('linkDialog').style.display = 'none';
+  }
+
+  function submitLinkDialog_() {
+    const url = document.getElementById('linkDialogUrl').value.trim();
+    const error = document.getElementById('linkDialogError');
+
+    if (!/^(https?:\/\/\S+|mailto:\S+)$/i.test(url) || /^https?:\/\/$/i.test(url)) {
+      error.textContent = 'https:// または mailto: で始まるURLを入力してください。';
+      error.style.display = 'block';
+      return;
+    }
+
+    closeLinkDialog_();
+
+    // 覚えておいたカーソル位置へ戻してから挿入する
+    const editor = document.getElementById('editContent');
+    editor.focus();
+    const selection = window.getSelection();
+    if (linkDialogRange_) {
+      selection.removeAllRanges();
+      selection.addRange(linkDialogRange_);
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    const hasSelectedText = !selection.isCollapsed;
+    linkDialogRange_ = null;
+
+    if (hasSelectedText) {
+      // 選択した文字をリンクにする
+      document.execCommand('createLink', false, url);
+    } else {
+      // 文字を選んでいないときは、URLそのものを文字にしたリンクを入れる
+      document.execCommand(
+        'insertHTML',
+        false,
+        '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>'
+      );
+    }
+  }
+
+  document.getElementById('linkDialogOk').addEventListener('click', submitLinkDialog_);
+  document.getElementById('linkDialogCancel').addEventListener('click', function() {
+    closeLinkDialog_();
+    // 編集欄へ戻り、ダイアログを開く前のカーソル位置を復元する
+    document.getElementById('editContent').focus();
+    if (linkDialogRange_) {
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(linkDialogRange_);
+    }
+    linkDialogRange_ = null;
+  });
+  document.getElementById('linkDialog').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitLinkDialog_();
+    }
+  });
+
+  /* =====================================
+     リッチテキストの表
+     1行目は見出し行（th）。表の中にカーソルがあるときだけ操作ボタンを出す。
+  ====================================== */
+
+  const RICH_TABLE_DEFAULT_ROWS = 5;
+  const RICH_TABLE_DEFAULT_COLS = 3;
+  // 入力ミス（桁違いなど）で画面や保存が重くならないための上限
+  const RICH_TABLE_MAX_ROWS = 100;
+  const RICH_TABLE_MAX_COLS = 20;
+
+  // 開いたときのカーソル位置（ダイアログの入力欄へ移ると編集欄の選択が外れるため、覚えておく）
+  let tableDialogRange_ = null;
+
+  function createRichTableCell_(tagName) {
+    const cell = document.createElement(tagName);
+    cell.appendChild(document.createElement('br'));
+    return cell;
+  }
+
+  // カーソルがある表のセル（編集欄の外・表の外ならnull）
+  function getCurrentTableCell_() {
+    const editor = document.getElementById('editContent');
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount || !editor.contains(selection.anchorNode)) return null;
+    const node = selection.anchorNode.nodeType === Node.ELEMENT_NODE
+      ? selection.anchorNode
+      : selection.anchorNode.parentElement;
+    const cell = node && node.closest('td, th');
+    return cell && editor.contains(cell) ? cell : null;
+  }
+
+  function updateTableTools_() {
+    const tools = document.getElementById('tableTools');
+    if (tools) tools.hidden = !getCurrentTableCell_();
+  }
+
+  function placeCaretInCell_(cell) {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    updateTableTools_();
+  }
+
+  // 1行目はいつも見出しセル（th）にそろえる
+  function ensureTableHeaderRow_(table) {
+    if (!table.rows.length) return;
+    Array.from(table.rows[0].cells).forEach(function(cell) {
+      if (cell.tagName !== 'TD') return;
+      const header = document.createElement('th');
+      while (cell.firstChild) header.appendChild(cell.firstChild);
+      cell.replaceWith(header);
+    });
+  }
+
+  function openTableDialog_() {
+    const editor = document.getElementById('editContent');
+
+    if (getCurrentTableCell_()) {
+      showToast('表の中には表を入れられません。');
+      return;
+    }
+
+    const selection = window.getSelection();
+    tableDialogRange_ = selection.rangeCount && editor.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
+
+    const rowsInput = document.getElementById('tableDialogRows');
+    rowsInput.value = RICH_TABLE_DEFAULT_ROWS;
+    document.getElementById('tableDialogCols').value = RICH_TABLE_DEFAULT_COLS;
+    document.getElementById('tableDialogError').style.display = 'none';
+
+    document.getElementById('tableDialog').style.display = 'flex';
+    rowsInput.focus();
+    rowsInput.select();
+  }
+
+  function closeTableDialog_() {
+    document.getElementById('tableDialog').style.display = 'none';
+  }
+
+  function submitTableDialog_() {
+    const rows = Number(document.getElementById('tableDialogRows').value);
+    const cols = Number(document.getElementById('tableDialogCols').value);
+    const error = document.getElementById('tableDialogError');
+
+    if (!Number.isInteger(rows) || rows < 1 || rows > RICH_TABLE_MAX_ROWS ||
+        !Number.isInteger(cols) || cols < 1 || cols > RICH_TABLE_MAX_COLS) {
+      error.textContent = '行数は1〜' + RICH_TABLE_MAX_ROWS + '、列数は1〜' + RICH_TABLE_MAX_COLS + 'の整数で入力してください。';
+      error.style.display = 'block';
+      return;
+    }
+
+    closeTableDialog_();
+
+    // 覚えておいたカーソル位置へ戻してから挿入する
+    restoreTableDialogRange_();
+    insertRichTable_(rows, cols);
+  }
+
+  // 編集欄へ戻り、ダイアログを開く前のカーソル位置を復元する
+  function restoreTableDialogRange_() {
+    document.getElementById('editContent').focus();
+    if (tableDialogRange_) {
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(tableDialogRange_);
+    }
+    tableDialogRange_ = null;
+  }
+
+  document.getElementById('tableDialogOk').addEventListener('click', submitTableDialog_);
+  document.getElementById('tableDialogCancel').addEventListener('click', function() {
+    closeTableDialog_();
+    restoreTableDialogRange_();
+  });
+  document.getElementById('tableDialog').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitTableDialog_();
+    }
+  });
+
+  /* =====================================
+     表の貼り付け（Excel・Googleスプレッドシートなど）
+  ====================================== */
+
+  // クリップボードの内容から、表（行×列の文字の配列）を取り出す。表でなければnull
+  function readPastedTable_(clipboard) {
+    const html = clipboard.getData('text/html');
+    if (html && /<table[\s>]/i.test(html)) {
+      const matrix = readHtmlTable_(html);
+      if (matrix) return matrix;
+    }
+
+    // HTMLがない場合は、タブ区切りの文字（2行以上・2列以上）を表として扱う
+    const text = clipboard.getData('text/plain');
+    if (text && text.indexOf('\t') !== -1) {
+      const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
+      const rows = lines.map(function(line) { return line.split('\t'); });
+      const colCount = rows.reduce(function(max, row) { return Math.max(max, row.length); }, 0);
+      if (rows.length >= 2 && colCount >= 2) return normalizePastedMatrix_(rows);
+    }
+    return null;
+  }
+
+  function readHtmlTable_(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const table = doc.querySelector('table');
+    if (!table) return null;
+
+    const rows = [];
+    Array.from(table.rows).forEach(function(tr) {
+      const row = [];
+      Array.from(tr.cells).forEach(function(cell) {
+        // セル内の改行（<br>）は改行として残し、HTMLの整形用の空白はそろえる
+        cell.querySelectorAll('br').forEach(function(br) { br.replaceWith('\n'); });
+        const text = cell.textContent
+          .replace(/\u00a0/g, ' ')
+          .split('\n')
+          .map(function(line) { return line.replace(/\s+/g, ' ').trim(); })
+          .join('\n')
+          .trim();
+        row.push(text);
+        // 横に結合したセルは、空のセルで埋める
+        const span = Math.min(Number(cell.getAttribute('colspan')) || 1, RICH_TABLE_MAX_COLS);
+        for (let i = 1; i < span; i++) row.push('');
+      });
+      if (row.length) rows.push(row);
+    });
+
+    return rows.length ? normalizePastedMatrix_(rows) : null;
+  }
+
+  // 行ごとに列の数がちがうときは、いちばん多い列数にそろえる
+  function normalizePastedMatrix_(rows) {
+    const colCount = rows.reduce(function(max, row) { return Math.max(max, row.length); }, 0);
+    return rows.map(function(row) {
+      const filled = row.map(function(text) { return String(text).replace(/\r/g, ''); });
+      while (filled.length < colCount) filled.push('');
+      return filled;
+    });
+  }
+
+  function insertRichTable_(rowCount, colCount, values) {
+    const editor = document.getElementById('editContent');
+
+    // カーソルが編集欄の外にあるときは、末尾に入れる
+    const selection = window.getSelection();
+    if (!selection.rangeCount || !editor.contains(selection.anchorNode)) {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    // 空白を入れないHTMLにする（編集欄は改行をそのまま表示するため）
+    // values（行×列の文字の配列）があれば、その文字を入れる（貼り付け用）
+    let html = '<table data-new-table="1"><tbody>';
+    for (let r = 0; r < rowCount; r++) {
+      html += '<tr>';
+      for (let c = 0; c < colCount; c++) {
+        const tag = r === 0 ? 'th' : 'td';
+        const text = values && values[r] && values[r][c] ? values[r][c] : '';
+        const cellHtml = text
+          ? text.split('\n').map(escapeHtml).join('<br>')
+          : '<br>';
+        html += '<' + tag + '>' + cellHtml + '</' + tag + '>';
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table><div><br></div>';
+
+    document.execCommand('insertHTML', false, html);
+
+    const table = editor.querySelector('table[data-new-table]');
+    if (table) {
+      table.removeAttribute('data-new-table');
+      placeCaretInCell_(table.rows[0].cells[0]);
+    }
+  }
+
+  function operateRichTable_(operation) {
+    const cell = getCurrentTableCell_();
+    if (!cell) {
+      showToast('表の中にカーソルを置いてください。');
+      return;
+    }
+
+    const row = cell.parentElement;
+    const table = cell.closest('table');
+    const colIndex = cell.cellIndex;
+
+    switch (operation) {
+      case 'addRow': {
+        const newRow = document.createElement('tr');
+        for (let i = 0; i < row.cells.length; i++) newRow.appendChild(createRichTableCell_('td'));
+        row.after(newRow);
+        placeCaretInCell_(newRow.cells[Math.min(colIndex, newRow.cells.length - 1)]);
+        return;
+      }
+      case 'addCol': {
+        let focusCell = null;
+        Array.from(table.rows).forEach(function(tableRow) {
+          const newCell = createRichTableCell_(tableRow.rowIndex === 0 ? 'th' : 'td');
+          const base = tableRow.cells[colIndex];
+          if (base) base.after(newCell); else tableRow.appendChild(newCell);
+          if (tableRow === row) focusCell = newCell;
+        });
+        if (focusCell) placeCaretInCell_(focusCell);
+        return;
+      }
+      case 'delRow': {
+        // 最後の1行を消すと表がなくなるため、表の削除として確認する
+        if (table.rows.length <= 1) { deleteRichTable_(table, '最後の1行です。表ごと削除しますか？'); return; }
+        showConfirmDialog_('この行を削除しますか？').then(function(ok) {
+          if (!ok || !row.isConnected) return;
+          const next = row.nextElementSibling || row.previousElementSibling;
+          row.remove();
+          ensureTableHeaderRow_(table);
+          document.getElementById('editContent').focus();
+          placeCaretInCell_(next.cells[Math.min(colIndex, next.cells.length - 1)]);
+        });
+        return;
+      }
+      case 'delCol': {
+        // 最後の1列を消すと表がなくなるため、表の削除として確認する
+        if (row.cells.length <= 1) { deleteRichTable_(table, '最後の1列です。表ごと削除しますか？'); return; }
+        showConfirmDialog_('この列を削除しますか？').then(function(ok) {
+          if (!ok || !table.isConnected) return;
+          Array.from(table.rows).forEach(function(tableRow) {
+            if (tableRow.cells[colIndex]) tableRow.cells[colIndex].remove();
+          });
+          document.getElementById('editContent').focus();
+          placeCaretInCell_(row.cells[Math.min(colIndex, row.cells.length - 1)]);
+        });
+        return;
+      }
+      case 'delTable':
+        deleteRichTable_(table);
+        return;
+    }
+  }
+
+  function deleteRichTable_(table, message) {
+    showConfirmDialog_(message || '表を削除しますか？').then(function(ok) {
+      if (!ok || !table.isConnected) return;
+      table.remove();
+      document.getElementById('editContent').focus();
+      updateTableTools_();
+    });
+  }
+
+  /* =====================================
+     リッチテキストの文字サイズ
+  ====================================== */
+
+  let richSelectionRange_ = null;
+
+  function rememberRichSelection_() {
+    const editor = document.getElementById('editContent');
+    const selection = window.getSelection();
+    // 編集欄にカーソルがあるときだけ覚える（サイズの選択欄へ移ったあとの選択変化は無視する）
+    if (document.activeElement === editor && selection.rangeCount &&
+        editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) {
+      richSelectionRange_ = selection.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function applyRichFontSize_(size) {
+    const editor = document.getElementById('editContent');
+
+    if (!richSelectionRange_ || richSelectionRange_.collapsed) {
+      showToast('サイズを変える文字を選択してください。');
+      return;
+    }
+
+    editor.focus();
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(richSelectionRange_);
+
+    // ブラウザの文字サイズ命令（1〜7段階）でいったん包み、指定のpxの<span>に置き換える
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('fontSize', false, '7');
+
+    const targets = Array.from(editor.querySelectorAll('font[size="7"], span[style*="xxx-large"]'));
+    targets.forEach(function(node) {
+      const span = document.createElement('span');
+      if (node.tagName === 'FONT') {
+        const color = node.getAttribute('color');
+        if (color) span.style.color = color;
+        if (node.style.backgroundColor) span.style.backgroundColor = node.style.backgroundColor;
+      } else {
+        if (node.style.color) span.style.color = node.style.color;
+        if (node.style.backgroundColor) span.style.backgroundColor = node.style.backgroundColor;
+      }
+      span.style.fontSize = size + 'px';
+      while (node.firstChild) span.appendChild(node.firstChild);
+      node.replaceWith(span);
+      // 中にある別のサイズ指定は外し、新しいサイズにそろえる
+      span.querySelectorAll('span').forEach(function(inner) {
+        inner.style.fontSize = '';
+        if (!inner.getAttribute('style')) inner.removeAttribute('style');
+      });
+    });
+
+    // 続けて別のサイズにも変えられるよう、変更した文字を選択したままにする
+    if (targets.length) {
+      const first = editor.querySelector('span[style*="font-size: ' + size + 'px"]');
+      const spans = Array.from(editor.querySelectorAll('span[style*="font-size: ' + size + 'px"]'));
+      if (first && spans.length) {
+        const range = document.createRange();
+        range.setStartBefore(spans[0]);
+        range.setEndAfter(spans[spans.length - 1]);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        richSelectionRange_ = range.cloneRange();
+      }
+    }
+  }
+
+  // 選択した文字のサイズ指定を外し、標準のサイズに戻す
+  function resetRichFontSize_() {
+    const editor = document.getElementById('editContent');
+
+    if (!richSelectionRange_ || richSelectionRange_.collapsed) {
+      showToast('サイズを戻す文字を選択してください。');
+      return;
+    }
+
+    editor.focus();
+    const range = richSelectionRange_;
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    const hasSize = function(span) { return !!span.style.fontSize; };
+
+    // <span>の先頭〜選択開始、選択終了〜<span>の末尾に文字が残っているか
+    // （境界の位置が(要素,0)か(文字,0)かの違いに影響されないよう、文字の有無で判定する）
+    const textBefore = function(span) {
+      const part = document.createRange();
+      part.setStart(span, 0);
+      part.setEnd(range.startContainer, range.startOffset);
+      return part.toString();
+    };
+    const textAfter = function(span) {
+      const part = document.createRange();
+      part.setStart(range.endContainer, range.endOffset);
+      part.setEnd(span, span.childNodes.length);
+      return part.toString();
+    };
+
+    // 1) 選択範囲からはみ出しているサイズ指定の<span>を、範囲の内側・外側に分ける
+    for (let guard = 0; guard < 500; guard++) {
+      const target = Array.from(editor.querySelectorAll('span')).find(function(span) {
+        return hasSize(span) && range.intersectsNode(span) && (textBefore(span) || textAfter(span));
+      });
+      if (!target) break;
+
+      if (textAfter(target)) {
+        const after = document.createRange();
+        after.setStart(range.endContainer, range.endOffset);
+        after.setEnd(target, target.childNodes.length);
+        const afterSpan = target.cloneNode(false);
+        afterSpan.appendChild(after.extractContents());
+        target.after(afterSpan);
+      }
+      if (textBefore(target)) {
+        const before = document.createRange();
+        before.setStart(target, 0);
+        before.setEnd(range.startContainer, range.startOffset);
+        const beforeSpan = target.cloneNode(false);
+        beforeSpan.appendChild(before.extractContents());
+        target.before(beforeSpan);
+      }
+    }
+
+    // 2) 範囲の内側にあるサイズ指定を外す（ほかの指定がない<span>は取り除く）
+    Array.from(editor.querySelectorAll('span')).filter(function(span) {
+      return hasSize(span) && range.intersectsNode(span);
+    }).forEach(function(span) {
+      span.style.fontSize = '';
+      if (span.getAttribute('style') && span.getAttribute('style').trim()) return;
+      while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+      span.remove();
+    });
+
+    selection.removeAllRanges();
+    selection.addRange(range);
+    richSelectionRange_ = range.cloneRange();
+  }
+
+  function normalizeRichFontSize_(value) {
+    const match = String(value || '').trim().toLowerCase().match(/^(\d+)px$/);
+    return match && RICH_TEXT_FONT_SIZES.indexOf(Number(match[1])) !== -1 ? match[1] + 'px' : '';
+  }
+
   function normalizeRichColor_(value) {
-    const color = String(value || '').trim().toLowerCase();
-    if (RICH_TEXT_COLORS.indexOf(color) !== -1) return color;
+    let color = String(value || '').trim().toLowerCase();
     const rgb = color.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
-    if (!rgb) return '';
-    const hex = '#' + rgb.slice(1).map(function(part) {
-      return Number(part).toString(16).padStart(2, '0');
-    }).join('');
-    return RICH_TEXT_COLORS.indexOf(hex) !== -1 ? hex : '';
+    if (rgb) {
+      color = '#' + rgb.slice(1).map(function(part) {
+        return Number(part).toString(16).padStart(2, '0');
+      }).join('');
+    }
+    color = RICH_TEXT_LEGACY_COLORS[color] || color;
+    return RICH_TEXT_COLORS.indexOf(color) !== -1 ? color : '';
   }
 
   function sanitizeRichTextHtml_(value) {
@@ -1713,7 +2866,8 @@
     const result = document.createElement('div');
     const allowedTags = new Set([
       'B', 'STRONG', 'U', 'S', 'STRIKE', 'DEL', 'I', 'EM', 'A',
-      'SPAN', 'FONT', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI'
+      'SPAN', 'FONT', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI',
+      'TABLE', 'TBODY', 'TR', 'TH', 'TD'
     ]);
     const blockedTags = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'MATH']);
 
@@ -1733,14 +2887,28 @@
 
       const outputTag = tag === 'FONT' ? 'SPAN' : tag.toLowerCase();
       const safe = document.createElement(outputTag);
+
+      // 文字色・背景色は、許可した色だけを残す
+      const textColor = normalizeRichColor_(tag === 'FONT' ? node.getAttribute('color') : node.style.color);
+      const backgroundColor = normalizeRichColor_(node.style.backgroundColor);
+      const styles = [];
+      if (textColor) styles.push('color:' + textColor);
+      if (backgroundColor) styles.push('background-color:' + backgroundColor);
+      const fontSize = normalizeRichFontSize_(node.style.fontSize);
+      if (fontSize) styles.push('font-size:' + fontSize);
+
+      // 子要素の入れ先。<span>以外（<u>・<b>・<td> など）に色が付いている場合は、
+      // 色が消えないよう、中身を色付きの<span>で包む（保存側のGASも<span>の色だけを許可しているため）
+      let container = safe;
       if (tag === 'SPAN' || tag === 'FONT') {
-        const textColor = normalizeRichColor_(tag === 'FONT' ? node.getAttribute('color') : node.style.color);
-        const backgroundColor = normalizeRichColor_(node.style.backgroundColor);
-        const styles = [];
-        if (textColor) styles.push('color:' + textColor);
-        if (backgroundColor) styles.push('background-color:' + backgroundColor);
         if (styles.length) safe.setAttribute('style', styles.join(';'));
-      } else if (tag === 'A') {
+      } else if (tag !== 'BR' && styles.length) {
+        container = document.createElement('span');
+        container.setAttribute('style', styles.join(';'));
+        safe.appendChild(container);
+      }
+
+      if (tag === 'A') {
         const href = String(node.getAttribute('href') || '').trim();
         if (/^(https?:\/\/|mailto:)/i.test(href)) {
           safe.setAttribute('href', href);
@@ -1749,7 +2917,7 @@
         }
       }
       if (tag !== 'BR') {
-        Array.from(node.childNodes).forEach(function(child) { copySafeNode_(child, safe); });
+        Array.from(node.childNodes).forEach(function(child) { copySafeNode_(child, container); });
       }
       if (tag !== 'A' || safe.hasAttribute('href')) parent.appendChild(safe);
       else Array.from(safe.childNodes).forEach(function(child) { parent.appendChild(child); });
@@ -1786,11 +2954,13 @@
   }
 
   function removeEditAttachment_(fileId, fileName) {
-    if (!confirm('「' + fileName + '」を添付から外しますか？保存するとDriveのゴミ箱へ移動します。')) return;
-    pendingEditAttachments = pendingEditAttachments.filter(function(file) {
-      return String(file.id) !== String(fileId);
+    showConfirmDialog_('「' + fileName + '」を添付から外しますか？').then(function(ok) {
+      if (!ok) return;
+      pendingEditAttachments = pendingEditAttachments.filter(function(file) {
+        return String(file.id) !== String(fileId);
+      });
+      renderEditAttachments_(pendingEditAttachments);
     });
-    renderEditAttachments_(pendingEditAttachments);
   }
 
   function readItemAttachment_(file) {
@@ -1832,6 +3002,12 @@
       return;
     }
 
+    const contentError = getEditContentError_();
+    if (contentError) {
+      showToast(contentError);
+      return;
+    }
+
     const selectedFiles = Array.from(document.getElementById('editFiles').files || []);
     const totalFileSize = selectedFiles.reduce(function(total, file) { return total + file.size; }, 0);
     if (selectedFiles.length > ITEM_ATTACHMENT_MAX_FILES) {
@@ -1843,17 +3019,33 @@
       return;
     }
 
+    // 入力内容の確認が済んでから、保存してよいか確認する
+    showConfirmDialog_('保存しますか？').then(function(ok) {
+      if (ok) {
+        executeSaveEdit_(cfg, selectedFiles, selectedPublicOption, selectedImportanceOption, displayOrder);
+      }
+    });
+
+  }
+
+  function executeSaveEdit_(cfg, selectedFiles, selectedPublicOption, selectedImportanceOption, displayOrder) {
+
     const data = {
       ID: document.getElementById('editId').value,
       内容: sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML),
       公開: selectedPublicOption ? selectedPublicOption.value : 'TRUE',
       重要度: selectedImportanceOption ? Number(selectedImportanceOption.value) : 0,
-      表示順: displayOrder,
       '添付ファイル': pendingEditAttachments.map(function(file) {
         return { id: file.id, name: file.name };
       })
     };
     data[cfg.titleField] = document.getElementById('editName').value;
+    if (editBaseUpdatedAt_ !== null) data['基準更新日時'] = editBaseUpdatedAt_;
+    // 表示順は、新規追加か、変更したときだけ送る。
+    // 触っていないときは送らず、他の人が並べ替えた最新の順番を上書きしない
+    if (editBaseDisplayOrder_ === null || String(displayOrder) !== editBaseDisplayOrder_) {
+      data['表示順'] = displayOrder;
+    }
 
     showLoading();
 
@@ -1867,7 +3059,9 @@
 
         hideLoading();
         document.getElementById('editFiles').value = '';
-        closeModal();
+        removeEditDraft_();
+        editDraftKey_ = '';
+        hideEditModal_();
         loadAdminData(renderAdminList);
         loadPublicData();
         showToast('保存しました。');
@@ -1876,10 +3070,32 @@
       .catch(function(error) {
 
         hideLoading();
+
+        // 他の人が先に更新・削除していたとき
+        const conflict = findItemConflict_(error);
+        if (conflict) {
+          handleEditConflict_(conflict);
+          return;
+        }
+
         showToast(error.message);
 
       });
 
+  }
+
+  // 他の人が先に更新・削除していたときのエラー文を取り出す（なければ空文字）。
+  // GASのエラーは「Error: 」などが先頭に付いて届くことがあるため、文頭は指定しない
+  function findItemConflict_(error) {
+    const matched = String(error && error.message).match(/他の人が(先にこの投稿を更新|この投稿を削除)しました。/);
+    return matched ? matched[0] : '';
+  }
+
+  // 他の人が先に更新・削除していたとき：入力中の内容は下書きに残し、最新の一覧を読み込み直す
+  function handleEditConflict_(message) {
+    hideEditModal_();
+    loadAdminData(renderAdminList);
+    showAlertDialog_(message + '最新の内容を読み込みました。もう一度「編集」を開くと、入力中の内容を復元できます。');
   }
 
   /* =====================================
@@ -1888,13 +3104,23 @@
 
   function deleteItem(id) {
 
-    if (!confirm('このデータを削除しますか？')) {
-      return;
-    }
+    showConfirmDialog_('このデータを削除しますか？').then(function(ok) {
+      if (ok) executeDeleteItem_(id);
+    });
+
+  }
+
+  function executeDeleteItem_(id) {
+
+    // 一覧を開いた時点の更新日時を送り、他の人が先に更新していないか確認する
+    const item = getCurrentAdminData().find(function(entry) {
+      return String(entry.ID) === String(id);
+    });
+    const baseUpdatedAt = item ? String(item.更新日時 || '') : null;
 
     showLoading();
 
-    callGasApi_('deleteItem', [adminToken, currentManager, id, navigator.userAgent])
+    callGasApi_('deleteItem', [adminToken, currentManager, id, navigator.userAgent, baseUpdatedAt])
       .then(function() {
 
         hideLoading();
@@ -1906,6 +3132,16 @@
       .catch(function(error) {
 
         hideLoading();
+
+        const conflict = findItemConflict_(error);
+        if (conflict) {
+          loadAdminData(renderAdminList);
+          showAlertDialog_(conflict + (conflict.indexOf('更新') !== -1
+            ? '削除は行っていません。最新の内容を読み込みました。確認してから、もう一度削除してください。'
+            : '最新の内容を読み込みました。'));
+          return;
+        }
+
         showToast(error.message);
 
       });
@@ -1929,6 +3165,9 @@
 
     document.getElementById('settingsModal').style.display = 'block';
 
+    // 設定のウィンドウを開いたら、URLに反映する
+    setUrlHash_('#admin/settings');
+
   }
 
   // 表示期限日が本日以前なら、バナーが表示されない旨の注意を出す（目安。判定の本体はサーバー側）
@@ -1943,11 +3182,25 @@
       endDate && endDate < today ? 'block' : 'none';
   }
 
-  function closeSettingsModal() {
+  function hideSettingsModal_() {
     document.getElementById('settingsModal').style.display = 'none';
   }
 
+  function closeSettingsModal() {
+    hideSettingsModal_();
+    // 設定のウィンドウを閉じたら、URLを管理メニューに戻す
+    if (location.hash === '#admin/settings') setUrlHash_('#admin');
+  }
+
   function saveSettings() {
+
+    showConfirmDialog_('保存しますか？').then(function(ok) {
+      if (ok) executeSaveSettings_();
+    });
+
+  }
+
+  function executeSaveSettings_() {
 
     const settings = {
       'クラブ名': document.getElementById('settingClubName').value,
@@ -1982,12 +3235,23 @@
      ログアウト
   ====================================== */
 
-  function logout() {
+  // GASが返す「ログインの有効期限切れ」のエラー文（Code.jsのrequireAdmin_と同じ文言）
+  const ADMIN_SESSION_ERROR = '管理者セッションが無効';
 
-    // 誤操作防止のため、ログアウト前に確認する
-    if (!confirm('ログアウトしますか？')) {
-      return;
-    }
+  // 操作中にログインの有効期限が切れたとき：入力中の内容は下書きに残し、ログイン画面へ戻す
+  function handleAdminSessionExpired_() {
+    if (!adminToken) return;
+
+    // 失効済みのセッションなので、サーバーへのログアウト通知は不要
+    adminToken = '';
+    endAdminSession_();
+    showAdminLogin();
+    showAlertDialog_('ログインの有効期限が切れました。もう一度ログインしてください。編集中の内容は、同じ投稿を開くと復元できます。');
+  }
+
+  // サーバー側のセッションを失効させ、ブラウザー側のログイン状態と管理データを消す
+  // （画面の切り替えは行わない）
+  function endAdminSession_() {
 
     // サーバー側のセッションを失効させる
     if (adminToken) {
@@ -2002,17 +3266,27 @@
     adminData = {};
     document.getElementById('courtDutyList').innerHTML = '';
 
-    // 開いているモーダルを閉じる
-    closeModal();
-    closeSettingsModal();
+    // 開いているウィンドウを閉じる（URLは変えない）
+    hideEditModal_();
+    hideSettingsModal_();
 
     // 公開データを最新状態にする
     loadPublicData();
+  }
 
-    // トップページへ戻る
-    showPage('home');
+  function logout() {
 
-    showToast('ログアウトしました。');
+    // 誤操作防止のため、ログアウト前に確認する
+    showConfirmDialog_('ログアウトしますか？').then(function(ok) {
+      if (!ok) return;
+
+      endAdminSession_();
+
+      // トップページへ戻る
+      showPage('home');
+
+      showToast('ログアウトしました。');
+    });
 
   }
 
@@ -2039,12 +3313,29 @@
      Loading
   ====================================== */
 
+  // 処理中は、画面全体を覆って（マウス・タッチ操作）、
+  // 後ろの画面にキーボードでも触れないようにする（inert）
+  const LOADING_LOCKED_SELECTORS = ['.container', '#editModal', '#settingsModal'];
+
+  function setPageLocked_(locked) {
+    LOADING_LOCKED_SELECTORS.forEach(function(selector) {
+      const element = document.querySelector(selector);
+      if (element) element.inert = locked;
+    });
+  }
+
   function showLoading() {
-    document.getElementById('loading').style.display = 'block';
+    // 処理中にキーボード入力（Enterなど）が後ろの画面に届かないよう、フォーカスを外す
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    setPageLocked_(true);
+    document.getElementById('loading').style.display = 'flex';
   }
 
   function hideLoading() {
     document.getElementById('loading').style.display = 'none';
+    setPageLocked_(false);
   }
 
   /* =====================================
@@ -2065,19 +3356,71 @@
   }
 
   /* =====================================
-     標準のダイアログ（「OK」を押すまで残るメッセージ）
+     ダイアログ（確認・お知らせ）
+     ブラウザー標準のダイアログ（confirm / alert）は、ブラウザーによって
+     表示されないことがあるため、画面内に作ったダイアログを使う。
   ====================================== */
 
-  function showAlertDialog_(message) {
+  let appDialogResolve_ = null;
 
-    // 入力欄の消去などの画面の更新を先に反映してから、ダイアログを表示する
-    requestAnimationFrame(function() {
-      setTimeout(function() {
-        alert(message);
-      }, 0);
-    });
-
+  // 確認ダイアログ、または表・リンクの入力ダイアログが表示中か
+  function isAppDialogOpen_() {
+    return document.getElementById('appDialog').style.display === 'flex' ||
+      document.getElementById('tableDialog').style.display === 'flex' ||
+      document.getElementById('linkDialog').style.display === 'flex';
   }
+
+  // 確認ダイアログを表示する。「OK」なら true、「キャンセル」などで閉じたら false で完了する
+  // options.cancelLabel に null を指定すると、「OK」だけのお知らせになる
+  function showConfirmDialog_(message, options) {
+
+    const opts = options || {};
+    const dialog = document.getElementById('appDialog');
+    const okButton = document.getElementById('appDialogOk');
+    const cancelButton = document.getElementById('appDialogCancel');
+
+    // すでに表示中のダイアログは、キャンセル扱いで閉じる
+    if (appDialogResolve_) closeAppDialog_(false);
+
+    document.getElementById('appDialogMessage').textContent = message;
+    okButton.textContent = opts.okLabel || 'OK';
+    cancelButton.textContent = opts.cancelLabel || 'キャンセル';
+    cancelButton.style.display = opts.cancelLabel === null ? 'none' : '';
+
+    dialog.style.display = 'flex';
+    okButton.focus();
+
+    return new Promise(function(resolve) {
+      appDialogResolve_ = resolve;
+    });
+  }
+
+  function closeAppDialog_(result) {
+    document.getElementById('appDialog').style.display = 'none';
+    const resolve = appDialogResolve_;
+    appDialogResolve_ = null;
+    if (resolve) resolve(result);
+  }
+
+  // 「OK」だけのお知らせ（入力欄の消去などの画面の更新は、先に反映済みの状態で表示される）
+  function showAlertDialog_(message) {
+    return showConfirmDialog_(message, { cancelLabel: null });
+  }
+
+  document.getElementById('appDialogOk').addEventListener('click', function() {
+    closeAppDialog_(true);
+  });
+
+  document.getElementById('appDialogCancel').addEventListener('click', function() {
+    closeAppDialog_(false);
+  });
+
+  document.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape') return;
+    if (document.getElementById('linkDialog').style.display === 'flex') document.getElementById('linkDialogCancel').click();
+    else if (document.getElementById('tableDialog').style.display === 'flex') closeTableDialog_();
+    else if (isAppDialogOpen_()) closeAppDialog_(false);
+  });
 
   /* =====================================
      モーダル外クリックで閉じる
@@ -2086,7 +3429,13 @@
   window.onclick = function(event) {
 
     if (event.target.classList && event.target.classList.contains('modal')) {
-      event.target.style.display = 'none';
+      if (event.target.id === 'settingsModal') {
+        closeSettingsModal();   // URLも管理メニューに戻す
+      } else if (event.target.id === 'editModal') {
+        hideEditModal_();       // 入力途中の内容を保存してから閉じる
+      } else {
+        event.target.style.display = 'none';
+      }
     }
 
   };
