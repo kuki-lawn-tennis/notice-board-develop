@@ -594,6 +594,15 @@ function saveItemWithAttachments(token, type, data, uploads, userAgent) {
 }
 
 /*************************************************
+ * シートから、IDが一致する投稿を探す（なければ undefined）
+ *************************************************/
+function findItemById_(sheetName, id) {
+  return getSheetData_(sheetName, true).find(function(item) {
+    return String(item.ID) === String(id);
+  });
+}
+
+/*************************************************
  * 他の人が先に更新・削除していないかを確認する
  * baseUpdatedAt: 画面で投稿を開いたときの更新日時。いまの更新日時と違えば、他の人が先に保存している。
  * 古い画面などで基準が送られてこないときは、更新の確認だけを省く。
@@ -632,11 +641,7 @@ function assertContentSize_(html) {
 function saveItemWithAttachments_(cfg, data, uploads, userAgent) {
   const itemData = Object.assign({}, data || {});
   let attachmentInput = itemData['添付ファイル'];
-  const currentItem = itemData.ID
-    ? getSheetData_(cfg.sheet, true).find(function(item) {
-      return String(item.ID) === String(itemData.ID);
-    })
-    : null;
+  const currentItem = itemData.ID ? findItemById_(cfg.sheet, itemData.ID) : null;
 
   // 同じ投稿を同時に編集したときの上書きを防ぐ
   const baseUpdatedAt = itemData['基準更新日時'];
@@ -729,10 +734,7 @@ function deleteItem(token, type, id, userAgent, baseUpdatedAt) {
   requireAdmin_(token);
   const cfg = getTypeConfig_(type);
   return withScriptLock_(function() {
-    const currentItem = getSheetData_(cfg.sheet, true).find(function(item) {
-      return String(item.ID) === String(id);
-    });
-    assertItemUnchanged_(currentItem, baseUpdatedAt);
+    assertItemUnchanged_(findItemById_(cfg.sheet, id), baseUpdatedAt);
     const result = deleteData_(cfg.sheet, id);
     invalidatePublicDataCache_();
     recordAdminActionAccessLog_(cfg.label + '削除完了', userAgent);
