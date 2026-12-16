@@ -27,6 +27,13 @@ const CONTENT_SHEET_HEADERS = {
   [SHEET_NAMES.SCHEDULE]: ['ID', 'タイトル', '内容', '重要度', '公開', '添付ファイル']
 };
 
+// 新しい投稿のIDの先頭に付ける文字（既存の投稿のIDは変えない）
+const CONTENT_ID_PREFIXES = {
+  [SHEET_NAMES.NOTICE]: 'ntc-',
+  [SHEET_NAMES.EVENT]: 'evt-',
+  [SHEET_NAMES.SCHEDULE]: 'scd-'
+};
+
 // 種類ごとの設定（保存・削除・表示順変更で共通利用）
 const TYPE_CONFIG = {
   notice:   { sheet: SHEET_NAMES.NOTICE,   label: 'お知らせ',     attachmentFolderProperty: 'NOTICE_ATTACHMENTS_FOLDER_ID' },
@@ -548,7 +555,7 @@ function getSheetData_(sheetName, includePrivate) {
 
     // IDが空なら自動生成（管理画面のときだけシートにも書き込む）
     if (!obj['ID']) {
-      obj['ID'] = createId_();
+      obj['ID'] = createId_(sheetName);
       if (includePrivate) {
         sheet.getRange(i + 1, 1).setValue(obj['ID']);
       }
@@ -1132,7 +1139,7 @@ function saveData_(sheetName, data) {
   const headers = ensureTimestampColumns_(sheetName, CONTENT_SHEET_HEADERS[sheetName]);
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
 
-  const id = data.ID || createId_();
+  const id = data.ID || createId_(sheetName);
 
   // 既存データかどうかを確認
   const row = findRowById_(sheet, id);
@@ -1329,8 +1336,8 @@ function findRowById_(sheet, id) {
 /*************************************************
  * ID生成
  *************************************************/
-function createId_() {
-  return Utilities.getUuid();
+function createId_(sheetName) {
+  return (CONTENT_ID_PREFIXES[sheetName] || '') + Utilities.getUuid();
 }
 
 /*************************************************
