@@ -1203,9 +1203,9 @@
   }
 
   /* =====================================
-     新着の目印（🆕）
+     新着の目印（NEW）
      この端末のlocalStorageに、見た投稿とそのときの更新日時を記録する。
-     まだ見ていない投稿、または見たあとに更新された投稿のタイトルに🆕を付ける。
+     まだ見ていない投稿、または見たあとに更新された投稿のタイトルに「NEW」の目印（赤い背景・白い文字）を付ける。
        ・通常の投稿：タイトルを開いたときに「見た」にする
        ・重要な投稿：一覧の画面を離れたとき（画面を閉じたときを含む）に「見た」にする
        ・初めて使う端末では、その時点の投稿をすべて「見た」にして始める
@@ -1214,7 +1214,7 @@
 
   const SEEN_KEY_PREFIX = 'tennisBoardSeen:';
   const NEW_BADGE_TYPES = ['notices', 'events', 'schedules'];
-  const NEW_BADGE_HTML = ' <span class="new-badge" aria-label="新着">🆕</span>';
+  const NEW_BADGE_HTML = ' <span class="new-badge" aria-label="新着">NEW</span>';
   const MENU_TEXT_IDS = { notices: 'menuTextNotices', events: 'menuTextEvents', schedules: 'menuTextSchedules' };
   const PUBLIC_DATA_KEYS = { notices: 'notices', events: 'events', schedules: 'schedules' };
 
@@ -1296,7 +1296,7 @@
     if (changed) writeSeen_(type, seen);
   }
 
-  // 一覧の画面を開いたとき、画面の🆕を記録に合わせる
+  // 一覧の画面を開いたとき、画面の「NEW」を記録に合わせる
   function syncNewBadges_(type) {
     if (!publicItems_) return;
     const listId = { notices: 'noticeList', events: 'eventList', schedules: 'scheduleList' }[type];
@@ -1310,7 +1310,7 @@
     });
   }
 
-  // ホーム画面のメニューに、未読の投稿がある種類の🆕を出す
+  // ホーム画面のメニューに、未読の投稿がある種類の「NEW」を出す
   function updateHomeBadges_() {
     if (!publicItems_) return;
     NEW_BADGE_TYPES.forEach(function(type) {
