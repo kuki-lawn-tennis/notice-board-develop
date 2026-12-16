@@ -685,6 +685,18 @@ textarea {
   font-weight: bold;
 }
 
+.danger-button {
+  width: 100%;
+  border: 1px solid #f0c4c4;
+  border-radius: 10px;
+  padding: 13px;
+  margin-top: 10px;
+  background: #fff0f0;
+  color: #d32f2f;
+  font-size: 16px;
+  font-weight: bold;
+}
+
 .secondary-button {
   width: 100%;
   border: none;
@@ -768,6 +780,7 @@ textarea {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .admin-drag-handle:active {
