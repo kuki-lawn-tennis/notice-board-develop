@@ -339,17 +339,17 @@
 
     <input type="hidden" id="editId">
 
-    <div id="nameGroup" class="form-group">
+    <div class="form-group">
       <label id="nameLabel" class="form-label">タイトル</label>
       <input id="editName" type="text">
     </div>
 
-    <div id="displayOrderGroup" class="form-group">
+    <div class="form-group">
       <label class="form-label" for="editDisplayOrder">表示順（小さい数字ほど先に表示）</label>
       <input id="editDisplayOrder" type="number" min="1" step="1" value="1" inputmode="numeric">
     </div>
 
-    <div id="contentGroup" class="form-group">
+    <div class="form-group">
       <label class="form-label">内容</label>
       <div id="richToolbar" class="rich-toolbar" role="toolbar" aria-label="文字装飾">
         <select id="richFontSize" class="rich-size-select" title="サイズ" aria-label="サイズ">
@@ -411,7 +411,7 @@
       </div>
     </div>
 
-    <div id="attachmentGroup" class="form-group">
+    <div class="form-group">
       <label class="form-label" for="editFiles">添付ファイル</label>
       <div id="editAttachments" class="edit-attachment-list"></div>
       <input id="editFiles" type="file" multiple
@@ -419,7 +419,7 @@
       <p class="attachment-note">PDF・Office・CSV・テキスト・画像（1回の保存で合計10MB、5ファイルまで）。既存ファイルの削除は保存時に反映されます。アップロードしたファイルは「リンクを知っている全員」が閲覧できます。</p>
     </div>
 
-    <div id="importanceGroup" class="form-group">
+    <div class="form-group">
 
       <label class="form-label">重要度</label>
 
@@ -437,7 +437,7 @@
 
     </div>
 
-    <div id="publicGroup" class="form-group">
+    <div class="form-group">
 
       <label class="form-label">公開</label>
 
@@ -1216,7 +1216,6 @@
   const NEW_BADGE_TYPES = ['notices', 'events', 'schedules'];
   const NEW_BADGE_HTML = ' <span class="new-badge" aria-label="新着">NEW</span>';
   const MENU_TEXT_IDS = { notices: 'menuTextNotices', events: 'menuTextEvents', schedules: 'menuTextSchedules' };
-  const PUBLIC_DATA_KEYS = { notices: 'notices', events: 'events', schedules: 'schedules' };
 
   // 最後に取得した公開データ（種類ごとの投稿の一覧）
   let publicItems_ = null;
@@ -1244,8 +1243,8 @@
     return String(item && item.更新日時 || '');
   }
 
-  function isUnreadItem_(type, item) {
-    const seen = readSeen_(type);
+  // seen: readSeen_ で読み込んだ記録。記録がなければ（null）未読にはしない
+  function isUnreadItem_(seen, item) {
     if (!seen || !item) return false;
     return !Object.prototype.hasOwnProperty.call(seen, String(item.ID)) ||
       seen[String(item.ID)] !== itemVersion_(item);
@@ -1255,7 +1254,7 @@
   function syncSeenRecords_(data) {
     publicItems_ = {};
     NEW_BADGE_TYPES.forEach(function(type) {
-      const items = Array.isArray(data[PUBLIC_DATA_KEYS[type]]) ? data[PUBLIC_DATA_KEYS[type]] : [];
+      const items = Array.isArray(data[type]) ? data[type] : [];
       publicItems_[type] = items;
 
       const previous = readSeen_(type);
@@ -1300,11 +1299,12 @@
   function syncNewBadges_(type) {
     if (!publicItems_) return;
     const listId = { notices: 'noticeList', events: 'eventList', schedules: 'scheduleList' }[type];
+    const seen = readSeen_(type);
     document.querySelectorAll('#' + listId + ' .list-card').forEach(function(card) {
       const item = publicItems_[type].find(function(entry) { return String(entry.ID) === card.dataset.itemId; });
       const title = card.querySelector('.list-title');
       const badge = title && title.querySelector('.new-badge');
-      const unread = isUnreadItem_(type, item);
+      const unread = isUnreadItem_(seen, item);
       if (unread && !badge) title.insertAdjacentHTML('beforeend', NEW_BADGE_HTML);
       if (!unread && badge) badge.remove();
     });
@@ -1316,7 +1316,8 @@
     NEW_BADGE_TYPES.forEach(function(type) {
       const menuText = document.getElementById(MENU_TEXT_IDS[type]);
       if (!menuText) return;
-      const hasUnread = publicItems_[type].some(function(item) { return isUnreadItem_(type, item); });
+      const seen = readSeen_(type);
+      const hasUnread = publicItems_[type].some(function(item) { return isUnreadItem_(seen, item); });
       const badge = menuText.querySelector('.new-badge');
       if (hasUnread && !badge) menuText.insertAdjacentHTML('beforeend', NEW_BADGE_HTML);
       if (!hasUnread && badge) badge.remove();
@@ -1346,6 +1347,8 @@
       return;
     }
 
+    const seen = readSeen_(type);
+
     data.forEach(function(item) {
       const isImportant = Number(item.重要度) === 1;
       const card = document.createElement(isImportant ? 'div' : 'details');
@@ -1355,7 +1358,7 @@
       card.innerHTML =
         (isImportant ? '<div class="list-title">' : '<summary class="list-title">') +
         escapeHtml(item[titleField]) +
-        (isUnreadItem_(type, item) ? NEW_BADGE_HTML : '') +
+        (isUnreadItem_(seen, item) ? NEW_BADGE_HTML : '') +
         (isImportant ? '</div>' : '</summary>') +
         '<div class="list-details">' +
         '<div class="list-content">' + sanitizeRichTextHtml_(item.内容) + '</div>' +
@@ -1987,25 +1990,30 @@
   }
 
   // 保存できない内容のときのメッセージ（問題がなければ空文字）
-  function getEditContentError_() {
+  // content: sanitizeRichTextHtml_ を通した内容
+  function getEditContentError_(content) {
     const length = getEditContentLength_();
     if (length > EDIT_CONTENT_MAX_LENGTH) {
       return '内容は' + EDIT_CONTENT_MAX_LENGTH + '文字以内で入力してください。（現在' + length + '文字）';
     }
-    if (sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML).length >= EDIT_CELL_MAX_LENGTH) {
+    if (content.length >= EDIT_CELL_MAX_LENGTH) {
       return '表や色などの書式が多く、保存できません。内容を減らしてください。';
     }
     return '';
+  }
+
+  // 管理画面に読み込んである一覧から、IDが一致する投稿を探す（なければ undefined）
+  function findAdminItem_(id) {
+    return getCurrentAdminData().find(function(item) {
+      return String(item.ID) === String(id);
+    });
   }
 
   function openEditModal(id) {
 
     const cfg = TYPE_CONFIG[currentManager];
     const data = getCurrentAdminData();
-
-    const item = id
-      ? data.find(function(x) { return String(x.ID) === String(id); })
-      : null;
+    const item = id ? findAdminItem_(id) : null;
 
     document.getElementById('editId').value = item ? item.ID : '';
     // 開いた時点の更新日時。保存時にサーバーへ送り、他の人が先に更新していないか確認する
@@ -3002,7 +3010,9 @@
       return;
     }
 
-    const contentError = getEditContentError_();
+    // 整形した内容は、確認と保存の両方で使う
+    const content = sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML);
+    const contentError = getEditContentError_(content);
     if (contentError) {
       showToast(contentError);
       return;
@@ -3022,17 +3032,17 @@
     // 入力内容の確認が済んでから、保存してよいか確認する
     showConfirmDialog_('保存しますか？').then(function(ok) {
       if (ok) {
-        executeSaveEdit_(cfg, selectedFiles, selectedPublicOption, selectedImportanceOption, displayOrder);
+        executeSaveEdit_(cfg, selectedFiles, selectedPublicOption, selectedImportanceOption, displayOrder, content);
       }
     });
 
   }
 
-  function executeSaveEdit_(cfg, selectedFiles, selectedPublicOption, selectedImportanceOption, displayOrder) {
+  function executeSaveEdit_(cfg, selectedFiles, selectedPublicOption, selectedImportanceOption, displayOrder, content) {
 
     const data = {
       ID: document.getElementById('editId').value,
-      内容: sanitizeRichTextHtml_(document.getElementById('editContent').innerHTML),
+      内容: content,
       公開: selectedPublicOption ? selectedPublicOption.value : 'TRUE',
       重要度: selectedImportanceOption ? Number(selectedImportanceOption.value) : 0,
       '添付ファイル': pendingEditAttachments.map(function(file) {
@@ -3113,9 +3123,7 @@
   function executeDeleteItem_(id) {
 
     // 一覧を開いた時点の更新日時を送り、他の人が先に更新していないか確認する
-    const item = getCurrentAdminData().find(function(entry) {
-      return String(entry.ID) === String(id);
-    });
+    const item = findAdminItem_(id);
     const baseUpdatedAt = item ? String(item.更新日時 || '') : null;
 
     showLoading();
