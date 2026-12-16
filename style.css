@@ -1053,11 +1053,19 @@ textarea {
 
 }
 
-/* 新着の目印（🆕） */
+/* 新着の目印（赤い背景・白い文字の「NEW」） */
 .new-badge {
+  display: inline-block;
   margin-left: 6px;
-  font-size: 15px;
-  font-weight: normal;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #d32f2f;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 1.5;
+  letter-spacing: 0.5px;
+  vertical-align: middle;
 }
 
 /* 編集画面：内容の文字数 */
