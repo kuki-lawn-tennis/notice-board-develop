@@ -287,7 +287,7 @@
     </div>
 
     <div class="admin-sort-hint">
-      並べ替え：左の「☰」をパソコンではマウスで、スマホでは指で上下に動かしてください。数字入力による表示順変更もできます。
+      並べ替え：左の「☰」を0.5秒押したままにして、上下に動かしてください。数字入力による表示順変更もできます。
     </div>
 
     <div id="managerList" class="list"></div>
@@ -455,6 +455,8 @@
     </div>
 
     <button class="primary-button" onclick="saveEdit()">保存</button>
+
+    <button id="editDeleteButton" class="danger-button" type="button" onclick="deleteFromEdit()">削除</button>
 
     <button class="secondary-button" onclick="cancelEdit()">キャンセル</button>
 
@@ -1550,8 +1552,9 @@
       handle.type = 'button';
       handle.className = 'admin-drag-handle';
       handle.textContent = '☰';
-      handle.title = 'ドラッグして表示順を変更';
-      handle.setAttribute('aria-label', 'ドラッグして表示順を変更');
+      handle.title = '0.5秒押したまま動かして表示順を変更';
+      handle.setAttribute('aria-label', '0.5秒押したまま動かして表示順を変更');
+      handle.addEventListener('contextmenu', function(event) { event.preventDefault(); });
       handle.addEventListener('pointerdown', startAdminCardDrag);
       handle.addEventListener('touchstart', startAdminCardTouchDrag, { passive: false });
 
@@ -1593,11 +1596,16 @@
 
   let adminDragState = null;
 
+  // 「☰」を押し続けてから動かせるようになるまでの時間（誤操作の防止）
+  const ADMIN_DRAG_HOLD_MS = 500;
+  // 押し続けている間に、この距離（px）より動いたら並べ替えを始めずに取りやめる
+  const ADMIN_DRAG_HOLD_TOLERANCE_PX = 10;
+
   // 画面端に指を置いたままドラッグしたとき、ページを自動でスクロールする。
   // リストの先頭・末尾を画面外から呼び込めるようにする。
   function autoScrollAdminListWhileDragging() {
     const state = adminDragState;
-    if (!state) return;
+    if (!state || !state.active) return;
     state.scrollFrame = null;
 
     const edgeSize = 72;
@@ -1619,7 +1627,7 @@
   }
 
   function scheduleAdminAutoScroll_() {
-    if (!adminDragState || adminDragState.scrollFrame !== null) return;
+    if (!adminDragState || !adminDragState.active || adminDragState.scrollFrame !== null) return;
     adminDragState.scrollFrame = requestAnimationFrame(autoScrollAdminListWhileDragging);
   }
 
@@ -1646,13 +1654,47 @@
     const container = document.getElementById('managerList');
     if (!card || !container) return;
     event.preventDefault();
-    adminDragState = { card: card, container: container, pointerId: event.pointerId, moved: false, clientX: event.clientX, clientY: event.clientY, scrollFrame: null, dragOverCard: null };
-    card.classList.add('dragging');
+    beginAdminDrag_({ card: card, container: container, pointerId: event.pointerId }, event.clientX, event.clientY);
     // Pointer Captureを使うと、一部のiPhoneブラウザーや埋め込み表示で
     // ドラッグ中の座標取得が不安定になるため、document側でイベントを追跡する。
     document.addEventListener('pointermove', moveAdminCardDrag, { passive: false });
     document.addEventListener('pointerup', finishAdminCardDrag);
     document.addEventListener('pointercancel', cancelAdminCardDrag);
+  }
+
+  // 押し始めの状態を作り、0.5秒たったら動かせる状態にする
+  function beginAdminDrag_(base, clientX, clientY) {
+    const state = Object.assign({
+      active: false,
+      moved: false,
+      startX: clientX,
+      startY: clientY,
+      clientX: clientX,
+      clientY: clientY,
+      scrollFrame: null,
+      dragOverCard: null,
+      holdTimer: null
+    }, base);
+    state.holdTimer = setTimeout(function() {
+      if (adminDragState !== state) return;
+      state.holdTimer = null;
+      state.active = true;
+      state.card.classList.add('dragging');
+      scheduleAdminAutoScroll_();
+    }, ADMIN_DRAG_HOLD_MS);
+    adminDragState = state;
+  }
+
+  // 指・マウスの移動を反映する。押し続けている間に大きく動いたら取りやめる。
+  function trackAdminDragMove_(clientX, clientY) {
+    const state = adminDragState;
+    state.clientX = clientX;
+    state.clientY = clientY;
+    if (!state.active) {
+      if (Math.hypot(clientX - state.startX, clientY - state.startY) > ADMIN_DRAG_HOLD_TOLERANCE_PX) cleanupAdminDrag_();
+      return;
+    }
+    moveAdminCardToPointer_(state, clientX, clientY);
     scheduleAdminAutoScroll_();
   }
 
@@ -1664,21 +1706,10 @@
     if (!card || !container) return;
 
     event.preventDefault();
-    adminDragState = {
-      card: card,
-      container: container,
-      touchId: touch.identifier,
-      clientX: touch.clientX,
-      clientY: touch.clientY,
-      moved: false,
-      scrollFrame: null,
-      dragOverCard: null
-    };
-    card.classList.add('dragging');
+    beginAdminDrag_({ card: card, container: container, touchId: touch.identifier }, touch.clientX, touch.clientY);
     document.addEventListener('touchmove', moveAdminCardTouchDrag, { passive: false });
     document.addEventListener('touchend', finishAdminCardTouchDrag);
     document.addEventListener('touchcancel', cancelAdminCardTouchDrag);
-    scheduleAdminAutoScroll_();
   }
 
   function findAdminDragTouch_(event) {
@@ -1695,10 +1726,7 @@
     const touch = findAdminDragTouch_(event);
     if (!touch) return;
     event.preventDefault();
-    adminDragState.clientX = touch.clientX;
-    adminDragState.clientY = touch.clientY;
-    moveAdminCardToPointer_(adminDragState, touch.clientX, touch.clientY);
-    scheduleAdminAutoScroll_();
+    trackAdminDragMove_(touch.clientX, touch.clientY);
   }
 
   function finishAdminCardTouchDrag(event) {
@@ -1715,16 +1743,14 @@
     if (!adminDragState) return;
     if (adminDragState.pointerId !== undefined && event.pointerId !== undefined && event.pointerId !== adminDragState.pointerId) return;
     event.preventDefault();
-    adminDragState.clientX = event.clientX;
-    adminDragState.clientY = event.clientY;
-    moveAdminCardToPointer_(adminDragState, event.clientX, event.clientY);
-    scheduleAdminAutoScroll_();
+    trackAdminDragMove_(event.clientX, event.clientY);
   }
 
   // ドラッグ終了時の後始末（表示・イベント・状態をまとめて解除）。終了した状態を返す。
   function cleanupAdminDrag_() {
     const state = adminDragState;
     if (!state) return null;
+    if (state.holdTimer !== null) clearTimeout(state.holdTimer);
     if (state.scrollFrame !== null) cancelAnimationFrame(state.scrollFrame);
     state.card.classList.remove('dragging');
     if (state.dragOverCard) state.dragOverCard.classList.remove('drag-over');
@@ -1742,11 +1768,12 @@
     if (!adminDragState) return;
     if (adminDragState.pointerId !== undefined && event.pointerId !== undefined && event.pointerId !== adminDragState.pointerId) return;
     const state = cleanupAdminDrag_();
-    if (state.moved) saveAdminCardOrder();
+    if (state.active && state.moved) saveAdminCardOrder();
   }
 
   function cancelAdminCardDrag() {
-    if (cleanupAdminDrag_()) renderAdminList();
+    const state = cleanupAdminDrag_();
+    if (state && state.moved) renderAdminList();
   }
 
   function saveAdminCardOrder() {
@@ -2051,6 +2078,8 @@
     });
 
     document.getElementById('modalTitle').textContent = item ? '編集' : '新規追加';
+    // 新規追加のときは削除するものがないため、削除ボタンを隠す
+    document.getElementById('editDeleteButton').style.display = item ? '' : 'none';
 
     document.getElementById('editModal').style.display = 'block';
 
@@ -2063,6 +2092,23 @@
     flushEditDraft_();
     stopEditDraftTimer_();
     document.getElementById('editModal').style.display = 'none';
+  }
+
+  // 編集画面の「削除」ボタン：確認のうえ削除し、成功したら編集画面を閉じる
+  function deleteFromEdit() {
+    const id = document.getElementById('editId').value;
+    if (!id) return;
+    deleteItem(id).then(function(result) {
+      if (result === 'deleted') {
+        // 削除した投稿の入力途中の内容は不要
+        removeEditDraft_();
+        editDraftKey_ = '';
+        hideEditModal_();
+      } else if (result === 'conflict') {
+        // 他の人が先に更新していた：入力途中の内容は残したまま閉じ、最新の一覧を見直してもらう
+        hideEditModal_();
+      }
+    });
   }
 
   // 「キャンセル」ボタン：入力途中の内容も破棄する
@@ -3112,10 +3158,11 @@
      削除
   ====================================== */
 
+  // 結果を返す：'deleted'（削除した）／'conflict'（他の人が先に更新・削除した）／'error'（失敗）／'cancel'（取りやめ）
   function deleteItem(id) {
 
-    showConfirmDialog_('このデータを削除しますか？').then(function(ok) {
-      if (ok) executeDeleteItem_(id);
+    return showConfirmDialog_('このデータを削除しますか？').then(function(ok) {
+      return ok ? executeDeleteItem_(id) : 'cancel';
     });
 
   }
@@ -3128,13 +3175,14 @@
 
     showLoading();
 
-    callGasApi_('deleteItem', [adminToken, currentManager, id, navigator.userAgent, baseUpdatedAt])
+    return callGasApi_('deleteItem', [adminToken, currentManager, id, navigator.userAgent, baseUpdatedAt])
       .then(function() {
 
         hideLoading();
         loadAdminData(renderAdminList);
         loadPublicData();
         showToast('削除しました。');
+        return 'deleted';
 
       })
       .catch(function(error) {
@@ -3147,10 +3195,11 @@
           showAlertDialog_(conflict + (conflict.indexOf('更新') !== -1
             ? '削除は行っていません。最新の内容を読み込みました。確認してから、もう一度削除してください。'
             : '最新の内容を読み込みました。'));
-          return;
+          return 'conflict';
         }
 
         showToast(error.message);
+        return 'error';
 
       });
 
