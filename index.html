@@ -1705,7 +1705,7 @@
     const container = document.getElementById('managerList');
     if (!card || !container) return;
 
-    event.preventDefault();
+    // ここでは preventDefault しない。押して0.5秒たつまでは、ページのスクロールを妨げないため。
     beginAdminDrag_({ card: card, container: container, touchId: touch.identifier }, touch.clientX, touch.clientY);
     document.addEventListener('touchmove', moveAdminCardTouchDrag, { passive: false });
     document.addEventListener('touchend', finishAdminCardTouchDrag);
@@ -1725,7 +1725,8 @@
     if (!adminDragState) return;
     const touch = findAdminDragTouch_(event);
     if (!touch) return;
-    event.preventDefault();
+    // 動かせる状態になってからだけスクロールを止める（それまでは、指を動かすとページがスクロールする）
+    if (adminDragState.active) event.preventDefault();
     trackAdminDragMove_(touch.clientX, touch.clientY);
   }
 
